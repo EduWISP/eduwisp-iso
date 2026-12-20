@@ -2,7 +2,7 @@
 
 ## Non rilasciato / Unreleased
 
-- Avvio: i servizi che usano i dati cifrati (app, worker, PostgreSQL, Valkey, nginx…) partono **dopo** `eduwisp-data.service`. Prima la condizione «`/srv/dati` montato» veniva valutata subito: se lo sblocco tardava (Tang sul proxy che si riavviava insieme agli altri) i servizi restavano spenti e i siti davano 502. Emerso dal riavvio di tutte le VM del 20 dicembre. / *Services using encrypted data now start after eduwisp-data.service; previously they could stay down if unlocking was slow.*
+- Avvio: i servizi che usano i dati cifrati (app, worker, PostgreSQL, Valkey, nginx…) partono **dopo** `eduwisp-data.service`. Prima la condizione «`/srv/dati` montato» veniva valutata subito: i servizi partivano prima che lo sblocco (TPM) finisse e restavano spenti e i siti davano 502. Emerso dal riavvio di tutte le VM del 20 dicembre. / *Services using encrypted data now start after eduwisp-data.service; previously they could stay down if unlocking was slow.*
 
 ## v1.1.3 — 2026-12-17
 

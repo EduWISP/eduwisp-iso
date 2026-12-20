@@ -287,7 +287,7 @@ def servizi(r, codice, sblocco, serv):
         esegui("install", "-m", "0644", f"{pa}/{u}", T + "/etc/systemd/system/" + u)
     for s in serv:
         # After=: senza, systemd valuta la condizione prima che eduwisp-data abbia aperto i
-        # dati (es. Tang sul proxy che si sta ancora riavviando) e il servizio resta spento.
+        # dati (sblocco TPM o Tang ancora in corso) e il servizio resta spento.
         scrivi(f"/etc/systemd/system/{s}.service.d/10-eduwisp-data.conf",
                "[Unit]\nAfter=eduwisp-data.service\nConditionPathIsMountPoint=/srv/dati\n")
     dentro("systemctl", "enable", "eduwisp-data.service", "eduwisp-first-boot.service")
