@@ -1,7 +1,9 @@
 # Changelog — eduwisp-iso
 
-## Non rilasciato / Unreleased
+## v1.1.4 — 2026-12-20
 
+- CrowdSec, blocco al bordo con più LAPI (**ADR-0037**): ruoli aggiornati. Sul proxy, un bouncer per ogni LAPI degli app server (`eduwisp_rp_crowdsec_lapis`); sugli app server, LAPI locale apribile al solo proxy (`eduwisp_crowdsec_lapi_edge`). Dalla ISO il bouncer di bordo resta spento finché non gli si collegano le LAPI, come prima. / *CrowdSec edge blocking with multiple LAPIs (ADR-0037).*
+- Firewall di proxy e app server: le ricariche non cancellano più le tabelle di fail2ban e di CrowdSec (niente `flush ruleset`, reload invece di restart). / *Firewall reloads no longer wipe fail2ban and CrowdSec tables.*
 - Avvio: i servizi che usano i dati cifrati (app, worker, PostgreSQL, Valkey, nginx…) partono **dopo** `eduwisp-data.service`. Prima la condizione «`/srv/dati` montato» veniva valutata subito: i servizi partivano prima che lo sblocco (TPM) finisse e restavano spenti e i siti davano 502. Emerso dal riavvio di tutte le VM del 20 dicembre. / *Services using encrypted data now start after eduwisp-data.service; previously they could stay down if unlocking was slow.*
 
 ## v1.1.3 — 2026-12-17
