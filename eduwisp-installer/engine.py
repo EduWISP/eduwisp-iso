@@ -286,7 +286,10 @@ def servizi(r, codice, sblocco, serv):
     for u in ("eduwisp-first-boot.service", "eduwisp-data.service"):
         esegui("install", "-m", "0644", f"{pa}/{u}", T + "/etc/systemd/system/" + u)
     for s in serv:
-        scrivi(f"/etc/systemd/system/{s}.service.d/10-eduwisp-data.conf", "[Unit]\nConditionPathIsMountPoint=/srv/dati\n")
+        # After=: senza, systemd valuta la condizione prima che eduwisp-data abbia aperto i
+        # dati (es. Tang sul proxy che si sta ancora riavviando) e il servizio resta spento.
+        scrivi(f"/etc/systemd/system/{s}.service.d/10-eduwisp-data.conf",
+               "[Unit]\nAfter=eduwisp-data.service\nConditionPathIsMountPoint=/srv/dati\n")
     dentro("systemctl", "enable", "eduwisp-data.service", "eduwisp-first-boot.service")
     # Pannello di gestione (ADR-0033): utente admin con la password di root scelta in installazione.
     dentro("/usr/local/sbin/eduwisp-management", "utente", "iniziale", "admin", ingresso=r["root"] + "\n")

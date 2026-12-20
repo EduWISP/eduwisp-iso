@@ -1,5 +1,9 @@
 # Changelog — eduwisp-iso
 
+## Non rilasciato / Unreleased
+
+- Avvio: i servizi che usano i dati cifrati (app, worker, PostgreSQL, Valkey, nginx…) partono **dopo** `eduwisp-data.service`. Prima la condizione «`/srv/dati` montato» veniva valutata subito: se lo sblocco tardava (Tang sul proxy che si riavviava insieme agli altri) i servizi restavano spenti e i siti davano 502. Emerso dal riavvio di tutte le VM del 20 dicembre. / *Services using encrypted data now start after eduwisp-data.service; previously they could stay down if unlocking was slow.*
+
 ## v1.1.3 — 2026-12-17
 
 - Ruolo proxy aggiornato: al primo avvio il riavvio del **bouncer CrowdSec di bordo non blocca più l'installazione** (analogo al fix v1.1.1, ma nel ruolo `ansible-eduwisp-proxy`). Senza questo, il first-boot del proxy falliva finché il bouncer non era collegato a una LAPI; emerso installando il proxy da ISO v1.1.2. / *Proxy role updated: at first boot the edge CrowdSec bouncer restart no longer aborts the install (same as v1.1.1, in the proxy role).*
