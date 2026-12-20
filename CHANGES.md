@@ -1,5 +1,9 @@
 # Changelog — eduwisp-iso
 
+## Non rilasciato / Unreleased
+
+- Installer, componente Proxy: l'elenco dei siti pubblicati **parte vuoto** (l'esempio sta nel testo di aiuto) e i domini riservati agli esempi e alle prove (`example.org/.com/.net`, `.example`, `.test`, `.invalid`, `localhost`) vengono rifiutati. Prima l'esempio era già scritto nel campo e, se non lo si cambiava, finiva installato: è successo sul proxy di prova, con i siti reali sostituiti da `scuola.example.org` al riavvio del 20 dicembre. / *Installer, Proxy: the site list starts empty and reserved example domains are rejected.*
+
 ## v1.1.4 — 2026-12-20
 
 - CrowdSec, blocco al bordo con più LAPI (**ADR-0037**): ruoli aggiornati. Sul proxy, un bouncer per ogni LAPI degli app server (`eduwisp_rp_crowdsec_lapis`); sugli app server, LAPI locale apribile al solo proxy (`eduwisp_crowdsec_lapi_edge`). Dalla ISO il bouncer di bordo resta spento finché non gli si collegano le LAPI, come prima. / *CrowdSec edge blocking with multiple LAPIs (ADR-0037).*
