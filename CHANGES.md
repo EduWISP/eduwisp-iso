@@ -2,6 +2,9 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.1.5 — 2026-12-21
+
+- Ruoli aggiornati: proxy con IPv6 statico facoltativo (`eduwisp_rp_ipv6`); app server con le impostazioni per la registrazione dei genitori (ADR-0038), spenta di default. / *Roles updated: optional static IPv6 on the proxy; app server settings for parent self-registration, off by default.*
 - Installer, pagina Rete: **IPv6 statico** facoltativo (indirizzo e gateway). Sta sulla scheda della rotta di default; sul proxy l'altra scheda non prende più indirizzi automatici. Prima l'IPv6 era solo automatico e cambiava con la scheda: se il DNS pubblica un indirizzo IPv6, dopo una reinstallazione i siti non rispondevano. Con i campi vuoti non cambia nulla. / *Installer: optional static IPv6 address and gateway.*
 - Installer, componente Proxy: l'elenco dei siti pubblicati **parte vuoto** (l'esempio sta nel testo di aiuto) e i domini riservati agli esempi e alle prove (`example.org/.com/.net`, `.example`, `.test`, `.invalid`, `localhost`) vengono rifiutati. Prima l'esempio era già scritto nel campo e, se non lo si cambiava, finiva installato: è successo sul proxy di prova, con i siti reali sostituiti da `scuola.example.org` al riavvio del 20 dicembre. / *Installer, Proxy: the site list starts empty and reserved example domains are rejected.*
 
