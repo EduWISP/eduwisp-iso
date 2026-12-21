@@ -70,6 +70,32 @@ def rete(r):
     dns = r["dns"].split()
     if not dns or any(_ip(d) is None for d in dns):
         return "DNS: scrivi uno o più indirizzi IP, separati da spazi."
+    return rete_ipv6(r)
+
+
+def rete_ipv6(r):
+    """IPv6 statico, facoltativo: indirizzo e gateway insieme, o nessuno dei due."""
+    ip6, gw6 = r.get("ip6", ""), r.get("gateway6", "")
+    if not ip6 and not gw6:
+        return ""
+    if not ip6 or not gw6:
+        return "IPv6: scrivi sia l'indirizzo sia il gateway, oppure lascia vuoti tutti e due."
+    try:
+        i = ipaddress.IPv6Interface(ip6)
+    except ValueError:
+        i = None
+    if i is None or "/" not in ip6 or "%" in ip6 or i.network.prefixlen < 8:
+        return "Indirizzo IPv6: scrivilo con il prefisso, per esempio 2001:db8::29/64."
+    if i.ip.is_link_local or i.ip.is_multicast or i.ip.is_loopback or i.ip.is_unspecified:
+        return "Indirizzo IPv6: serve un indirizzo della tua rete, non uno riservato (fe80::, ff00::, ::1)."
+    if i.network.prefixlen < 127 and i.ip == i.network.network_address:
+        return "Indirizzo IPv6: questo è l'indirizzo della rete, non di un server."
+    try:
+        g = ipaddress.IPv6Address(gw6)
+    except ValueError:
+        g = None
+    if g is None or "%" in gw6 or g == i.ip or not (g.is_link_local or g in i.network):
+        return "Gateway IPv6: un indirizzo della stessa rete o fe80::…, per esempio fe80::1."
     return ""
 
 

@@ -20,7 +20,7 @@ Requisiti: PC o VM a 64 bit, 2 CPU, 4 GB di RAM, **un solo disco** da 40 GB (min
    gpg --verify eduwisp-*.iso.asc eduwisp-*.iso
    ```
    Impronta della chiave: `4581 2A28 3534 41A7 D49E  637B E7FE 0850 F550 CB95`. La firma si mette a mano, dopo aver provato la ISO: la CI non ha la chiave.
-2. Avvia dalla ISO e rispondi: **componenti** da installare, disco, rete (a mano), domini dei server scelti, IP pubblico o reverse proxy, rete di amministrazione, porta SSH, apertura dei dati, amministratore. Scuola e Famiglia stanno insieme sulla stessa macchina; Proxy e Backup vanno ognuno su una macchina dedicata.
+2. Avvia dalla ISO e rispondi: **componenti** da installare, disco, rete (a mano, con IPv6 statico facoltativo), domini dei server scelti, IP pubblico o reverse proxy, rete di amministrazione, porta SSH, apertura dei dati, amministratore. Scuola e Famiglia stanno insieme sulla stessa macchina; Proxy e Backup vanno ognuno su una macchina dedicata.
 3. **Scrivi il codice dei dati e conservalo fuori dal server:** serve quando l'apertura automatica non funziona.
 4. Togli la ISO e riavvia. Il primo avvio installa tutto da solo in circa 10 minuti.
 
