@@ -263,8 +263,9 @@ class Installatore(Gtk.Window):
         # Proxy: siti pubblicati, uno per riga: nome indirizzo porta domini (separati da spazio o virgola)
         self.box_proxy = self._box(b)
         self.box_proxy.add(etichetta("Siti pubblicati dal proxy, uno per riga:  nome  indirizzo  porta  domini"))
+        # Vuoto di proposito: un esempio già scritto finirebbe installato se non lo si cambia.
+        self.box_proxy.add(etichetta("Per esempio:  scuola  10.0.0.19  8443  scuola.example.org"))
         self.proxy_siti = Gtk.TextView(monospace=True)
-        self.proxy_siti.get_buffer().set_text("scuola 10.0.0.19 8443 scuola.example.org\nfamiglia 10.0.0.21 8443 famiglia.example.org")
         cornice = Gtk.Frame()
         cornice.add(self.proxy_siti)
         self.box_proxy.add(cornice)

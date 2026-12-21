@@ -18,7 +18,7 @@ BUONE = dict(
 )
 
 PROXY = dict(BUONE, componenti="proxy", rp_sites=json.dumps([
-    {"name": "scuola", "address": "10.0.0.19", "port": 8443, "domains": ["scuola.example.org"]}]))
+    {"name": "scuola", "address": "10.0.0.19", "port": 8443, "domains": ["scuola.eduwisp.org"]}]))
 BACKUP = dict(BUONE, componenti="backup")
 
 
@@ -46,6 +46,20 @@ def test_componenti_e_per_componente():
     assert R.proxy_siti({**PROXY, "rp_sites": _j.dumps([
         {"name": "a", "address": "10.0.0.1", "port": 8443, "domains": ["d.org"]},
         {"name": "b", "address": "10.0.0.2", "port": 8443, "domains": ["d.org"]}])})  # dominio ripetuto
+
+
+@pytest.mark.parametrize("dominio", [
+    "scuola.example.org", "example.com", "a.b.example.net", "sito.test", "x.invalid", "server.example", "localhost"])
+def test_proxy_rifiuta_domini_di_esempio(dominio):
+    # L'esempio non sostituito finiva installato sul proxy (riavvio del 20 dicembre 2026).
+    siti = [{"name": "a", "address": "10.0.0.1", "port": 8443, "domains": ["vero.eduwisp.org", dominio]}]
+    assert "esempio" in R.proxy_siti({**PROXY, "rp_sites": json.dumps(siti)})
+
+
+@pytest.mark.parametrize("dominio", ["myexample.org", "example.org.it", "testing.eduwisp.org", "contest.it"])
+def test_proxy_accetta_domini_veri_simili(dominio):
+    siti = [{"name": "a", "address": "10.0.0.1", "port": 8443, "domains": [dominio]}]
+    assert R.proxy_siti({**PROXY, "rp_sites": json.dumps(siti)}) == ""
 
 
 @pytest.mark.parametrize("controllo,campo,valore", [

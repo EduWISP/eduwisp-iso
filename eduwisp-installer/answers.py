@@ -130,6 +130,15 @@ def parse_siti(testo):
     return siti
 
 
+# Domini riservati agli esempi e alle prove (RFC 2606, RFC 6761): non sono mai un sito vero.
+# Nel proxy un dominio così vuol dire che l'esempio non è stato sostituito.
+RISERVATI = ("example.org", "example.com", "example.net", "example", "test", "invalid", "localhost")
+
+
+def _riservato(dominio):
+    return any(dominio == d or dominio.endswith("." + d) for d in RISERVATI)
+
+
 def proxy_siti(r):
     """Siti pubblicati dal Proxy: ogni backend con nome, indirizzo, porta e domini (unici)."""
     if "proxy" not in r.get("componenti", "").split():
@@ -146,6 +155,9 @@ def proxy_siti(r):
             return "Proxy: ogni sito vuole nome, indirizzo IP e almeno un dominio."
         if not 1 <= int(s.get("port", 8443)) <= 65535:
             return "Proxy: la porta di un sito non è valida."
+        if any(_riservato(d) for d in s["domains"]):
+            return ("Proxy: un dominio è un esempio (example.org, .test…): scrivi i domini veri "
+                    "dei siti da pubblicare.")
         domini += s["domains"]
     if len(domini) != len(set(domini)):
         return "Proxy: lo stesso dominio è su più siti."
