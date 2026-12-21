@@ -220,6 +220,9 @@ class Installatore(Gtk.Window):
                                         "pubblico (WAN).", "spiega"))
         self.campo(self.box_rete_wan, "ip_wan", "Indirizzo IP pubblico (WAN) con la maschera",
                    aiuto="Per esempio 203.0.113.10/29")
+        self.campo(b, "ip6", "Indirizzo IPv6 con il prefisso (facoltativo)",
+                   aiuto="Per esempio 2001:db8::29/64. Serve se il DNS pubblica anche un indirizzo IPv6")
+        self.campo(b, "gateway6", "Gateway IPv6 (facoltativo)", aiuto="Per esempio fe80::1")
 
     def _box(self, parent):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -446,6 +449,8 @@ class Installatore(Gtk.Window):
                     f"Indirizzo pubblico (WAN): {self.r['ip_wan']}   Gateway: {self.r['gateway']}"]
         else:
             rete = [f"Indirizzo: {self.r['ip']}   Gateway: {self.r['gateway']}"]
+        if self.r.get("ip6"):
+            rete.append(f"IPv6: {self.r['ip6']}   Gateway: {self.r['gateway6']}")
         righe = [f"Componenti: {nomi}", "", f"Disco da cancellare: {self.r['disco']}", "",
                  *rete, f"DNS: {self.r['dns']}", ""]
         if "school" in comp:

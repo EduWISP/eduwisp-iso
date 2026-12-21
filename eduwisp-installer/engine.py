@@ -116,11 +116,25 @@ def schede_di_rete():
     return sorted(n for n in os.listdir("/sys/class/net") if os.path.exists(f"/sys/class/net/{n}/device"))
 
 
-def genera_interfaces(scheda, ip, gateway, scheda_wan=None, ip_wan=None):
+def ipv6_statico(scheda, ip6, gateway6):
+    """Indirizzo IPv6 fisso, senza quelli automatici: il DNS pubblico deve puntare sempre a questo."""
+    return (f"\niface {scheda} inet6 static\n    address {ip6}\n    gateway {gateway6}\n"
+            "    accept_ra 0\n    autoconf 0\n    privext 0\n")
+
+
+def ipv6_senza_automatico(scheda):
+    """Niente IPv6 automatico su questa scheda: darebbe un secondo indirizzo e una seconda rotta di
+    default. Con «manual» ifupdown ignora accept_ra e autoconf, quindi si usa sysctl."""
+    return (f"\niface {scheda} inet6 manual\n"
+            f"    pre-up sysctl -qw net.ipv6.conf.{scheda}.accept_ra=0 net.ipv6.conf.{scheda}.autoconf=0\n")
+
+
+def genera_interfaces(scheda, ip, gateway, scheda_wan=None, ip_wan=None, ip6=None, gateway6=None):
     """Contenuto di /etc/network/interfaces. Con una sola scheda: indirizzo e gateway di default.
     Con due (proxy): LAN e WAN (indirizzo pubblico). Il gateway di default si dichiara
     sull'interfaccia dalla cui sottorete è raggiungibile — di norma la LAN (quando è l'host/router
-    locale a instradare anche il blocco pubblico), oppure la WAN (quando il gateway è l'ISP)."""
+    locale a instradare anche il blocco pubblico), oppure la WAN (quando il gateway è l'ISP).
+    L'IPv6 statico, se c'è, sta sulla stessa scheda della rotta di default."""
     out = "auto lo\niface lo inet loopback\n\n"
     if scheda_wan and ip_wan:
         gw_su_wan = False
@@ -134,9 +148,15 @@ def genera_interfaces(scheda, ip, gateway, scheda_wan=None, ip_wan=None):
             wan += f"    gateway {gateway}\n"
         else:
             lan += f"    gateway {gateway}\n"
+        if ip6:
+            con, senza = (scheda_wan, scheda) if gw_su_wan else (scheda, scheda_wan)
+            v6 = {con: ipv6_statico(con, ip6, gateway6), senza: ipv6_senza_automatico(senza)}
+            lan, wan = lan + v6[scheda], wan + v6[scheda_wan]
         out += lan + "\n" + wan
     else:
         out += f"auto {scheda}\niface {scheda} inet static\n    address {ip}\n    gateway {gateway}\n"
+        if ip6:
+            out += ipv6_statico(scheda, ip6, gateway6)
     return out
 
 
@@ -214,7 +234,8 @@ def configura(r, p, cart):
     scrivi("/etc/hosts", f"127.0.0.1 localhost\n{r['ip'].split('/')[0]} {r['sito']} {nome}\n::1 localhost ip6-localhost ip6-loopback\n")
     scrivi("/etc/network/interfaces",
            genera_interfaces(r["scheda"], r["ip"], r["gateway"],
-                             scheda_wan=r.get("scheda_wan"), ip_wan=r.get("ip_wan")))
+                             scheda_wan=r.get("scheda_wan"), ip_wan=r.get("ip_wan"),
+                             ip6=r.get("ip6"), gateway6=r.get("gateway6")))
     scrivi("/etc/resolv.conf", "".join(f"nameserver {d}\n" for d in r["dns"].split()))
     scrivi("/etc/default/keyboard", f'XKBMODEL="pc105"\nXKBLAYOUT="{r.get("tastiera", "it")}"\n')
     scrivi("/etc/machine-id", "")

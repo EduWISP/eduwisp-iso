@@ -146,6 +146,32 @@ def test_genera_interfaces():
     lan2, wan2 = due2.split("auto ens19")
     assert "gateway 10.27.22.5" in lan2                              # default sulla LAN
     assert "address 194.28.98.62/29" in wan2 and "gateway" not in wan2  # WAN senza gateway
+    assert "inet6" not in una + due + due2                           # senza IPv6 statico non cambia nulla
+
+
+def test_genera_interfaces_ipv6():
+    v6 = dict(ip6="2001:db8::30/64", gateway6="fe80::1")
+    una = E.genera_interfaces("ens18", "10.0.0.5/24", "10.0.0.1", **v6)
+    assert "iface ens18 inet6 static\n    address 2001:db8::30/64\n    gateway fe80::1\n" in una
+    due = dict(scheda_wan="ens19", ip_wan="194.28.98.62/29", **v6)
+    # rotta di default sulla LAN: l'IPv6 sta lì e la WAN non ne prende di automatici
+    lan, wan = E.genera_interfaces("ens18", "10.27.22.30/24", "10.27.22.5", **due).split("auto ens19")
+    assert "iface ens18 inet6 static" in lan and "inet6 static" not in wan
+    assert "iface ens19 inet6 manual" in wan and "net.ipv6.conf.ens19.accept_ra=0" in wan
+    # rotta di default sulla WAN: il contrario
+    lan, wan = E.genera_interfaces("ens18", "10.27.22.30/24", "194.28.98.57", **due).split("auto ens19")
+    assert "iface ens19 inet6 static" in wan and "iface ens18 inet6 manual" in lan
+
+
+@pytest.mark.parametrize("ip6, gateway6, buono", [
+    ("", "", True), ("2001:db8::29/64", "fe80::1", True), ("2001:db8::29/64", "2001:db8::1", True),
+    ("2001:db8::29/64", "", False), ("", "fe80::1", False), ("2001:db8::29", "fe80::1", False),
+    ("192.168.1.2/24", "fe80::1", False), ("fe80::2/64", "fe80::1", False), ("2001:db8::/64", "fe80::1", False),
+    ("2001:db8::29/64", "2001:db8:1::1", False), ("2001:db8::29/64", "2001:db8::29", False),
+    ("2001:db8::29/64", "fe80::1%ens18", False), ("x", "y", False),
+])
+def test_rete_ipv6(ip6, gateway6, buono):
+    assert (R.rete({**BUONE, "ip6": ip6, "gateway6": gateway6}) == "") is buono
 
 
 def test_accessi_solo_proxy():
