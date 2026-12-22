@@ -2,6 +2,9 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.2.2 — 2026-12-22
+
+- Ruolo `ansible-eduwisp` aggiornato (`e44eeba`): la chiave di deposito dei certificati (ADR-0030) era scritta in `authorized_keys` con le barre nelle virgolette e SSH la scartava, quindi il certificato non arrivava dopo l'installazione. / *Role updated: the certificate deploy key is no longer ignored by SSH.*
 - Installatore, siti del proxy: il **nome del sito** segue la stessa regola del ruolo del proxy (lettere minuscole, numeri e `_`, niente trattini). Prima l'installatore accettava `demo-school` e il primo avvio del proxy falliva. / *Installer: proxy site names follow the proxy role's rule (no hyphens); before, the proxy first boot failed.*
 
 - `eduwisp-risposte.py` è **multipiattaforma** (Linux, Windows, Mac): impronta `$6$` e ISO delle risposte calcolate in Python, senza `openssl` né `xorriso`. `chiavetta` copia le risposte su una chiavetta già montata e le dà l'etichetta `EDUWISPDATA`. / *`eduwisp-risposte.py` now runs on Linux, Windows and Mac: pure-Python crypt hash and ISO; `chiavetta` copies the answers onto a mounted stick and labels it.*
