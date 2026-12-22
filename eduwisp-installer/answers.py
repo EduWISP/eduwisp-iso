@@ -39,6 +39,16 @@ TLS_NOMI = {"autofirmato": "autofirmato (prove)", "carica": "caricato",
             "http01": "Let's Encrypt (HTTP-01)", "dns01": "Let's Encrypt (DNS-01)"}
 
 
+TIPI = {"school": "scuola", "family": "famiglia", "proxy": "proxy", "backup": "backup"}
+
+
+def nome_credenziali(r):
+    """Nome del file delle credenziali secondo il tipo di installazione: EDUWISP-CREDENZIALI-backup…"""
+    comp = r.get("componenti", "").split()
+    tipo = "-".join(TIPI[k] for k in TIPI if k in comp) or "server"
+    return f"EDUWISP-CREDENZIALI-{tipo}"
+
+
 def riassunto(r):
     """Testo del riepilogo prima di cancellare il disco: lo stesso per le pagine e per
     l'installazione automatica."""

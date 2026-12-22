@@ -10,6 +10,7 @@ Finché non è finito, SSH esegue solo questo programma (ForceCommand): niente s
 """
 
 import getpass
+import glob
 import os
 import re
 import subprocess
@@ -198,7 +199,7 @@ def qualcuno_aspetta():
 
 
 def codice_del_disco():
-    testo = leggi("/root/EDUWISP-CREDENZIALI.txt")
+    testo = "".join(leggi(p) for p in sorted(glob.glob("/root/EDUWISP-CREDENZIALI*.txt"))[:1])
     if testo and input("\nMostro le credenziali di questo server, per copiarle fuori dal server? [s/N] ").strip().lower() in ("s", "si", "sì"):
         print("\n" + testo)
 

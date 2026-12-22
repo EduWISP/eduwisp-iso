@@ -143,13 +143,16 @@ def test_credenziali_cifrate_per_le_chiavi_ssh(tmp_path, monkeypatch):
     r, _ = R.automatiche(dict(BASE, chiavi_ssh=[pubblica]), ["/dev/sda"])
     testo = E.credenziali(r, "abcde-fghjk-mnpqr-stuvw-xyz23")
     assert r["root"] in testo and "abcde-fghjk" in testo
-    assert E.cifra_per_chiavi(testo, r["chiavi_ssh"])
-    cifrato = (tmp_path / "root" / "EDUWISP-CREDENZIALI.age").read_bytes()
-    assert b"abcde" not in cifrato and oct((tmp_path / "root" / "EDUWISP-CREDENZIALI.age").stat().st_mode)[-3:] == "600"
+    assert R.nome_credenziali(r) == "EDUWISP-CREDENZIALI-backup"
+    assert R.nome_credenziali({"componenti": "school family"}) == "EDUWISP-CREDENZIALI-scuola-famiglia"
+    assert E.cifra_per_chiavi(testo, r["chiavi_ssh"], "/root/EDUWISP-CREDENZIALI-backup.age")
+    file_age = tmp_path / "root" / "EDUWISP-CREDENZIALI-backup.age"
+    cifrato = file_age.read_bytes()
+    assert b"abcde" not in cifrato and oct(file_age.stat().st_mode)[-3:] == "600"
     chiaro = subprocess.run(["age", "-d", "-i", str(tmp_path / "k")], input=cifrato, capture_output=True, check=True).stdout
     assert chiaro.decode() == testo
     # Nessuna chiave adatta ad age (solo ECDSA): niente copia, il codice si ricopia a mano.
-    assert not E.cifra_per_chiavi(testo, ["ecdsa-sha2-nistp256 " + "A" * 60])
+    assert not E.cifra_per_chiavi(testo, ["ecdsa-sha2-nistp256 " + "A" * 60], "/root/x.age")
 
 
 TUTTE = {"eduwisp": 1, "comune": {k: v for k, v in BASE.items() if k not in ("eduwisp", "ip", "sito")},

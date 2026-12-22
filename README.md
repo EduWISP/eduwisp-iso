@@ -69,7 +69,7 @@ Il file ha gli stessi campi delle pagine dell'installatore (vedi gli esempi in [
 - con `"root_password": "chiedi"`, `eduwisp-risposte` chiede la password di root senza mostrarla e scrive solo le impronte (root e pannello di gestione);
 - senza, la password di root la genera l'installatore, come sempre quella dell'amministratore EduWISP.
 
-Si entra subito con la chiave (`ssh -p PORTA root@IP`), senza la procedura del primo accesso. Codice dei dati e password generate sono in `/root/EDUWISP-CREDENZIALI.txt` dentro la parte cifrata e, cifrati per le tue chiavi SSH ed25519 o RSA, in `/root/EDUWISP-CREDENZIALI.age`: `age -d -i ~/.ssh/CHIAVE EDUWISP-CREDENZIALI.age`. Se nessuna chiave va bene per `age`, alla fine il codice compare a schermo come nell'installazione guidata.
+Si entra subito con la chiave (`ssh -p PORTA root@IP`), senza la procedura del primo accesso. Il file delle credenziali prende il nome dal tipo di installazione: `EDUWISP-CREDENZIALI-backup.txt`, `-proxy`, `-scuola-famiglia`… Codice dei dati e password sono in `/root/EDUWISP-CREDENZIALI-<tipo>.txt`, dentro la parte cifrata. Cifrati per le tue chiavi SSH ed25519 o RSA, sono anche in `/root/EDUWISP-CREDENZIALI-<tipo>.age` e, se la chiavetta è scrivibile (quella fatta con `eduwisp-risposte chiavetta`, non una ISO), anche sulla chiavetta come `EDUWISP-CREDENZIALI-<tipo>-<server>.age`. Si leggono con `age -d -i ~/.ssh/CHIAVE FILE.age`. Sulla chiavetta finisce solo la copia cifrata. Se nessuna chiave va bene per `age`, alla fine il codice compare a schermo come nell'installazione guidata.
 
 Nell'esempio del proxy i domini `example.org` vanno sostituiti: il controllo rifiuta di pubblicare domini d'esempio.
 

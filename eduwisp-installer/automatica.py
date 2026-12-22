@@ -60,8 +60,12 @@ def da_cartella(cartella):
     return None, ""
 
 
+DISPOSITIVO = ""
+
+
 def cerca():
-    """(dati, origine, errore). Nessun volume: (None, "", "")."""
+    """(dati, origine, errore). Nessun volume: (None, "", ""). Il volume trovato resta in DISPOSITIVO."""
+    global DISPOSITIVO
     for dev in volumi():
         punto = tempfile.mkdtemp(prefix="eduwisp-risposte-")
         try:
@@ -75,6 +79,7 @@ def cerca():
             finally:
                 subprocess.run(["umount", punto], capture_output=True)
             if dati is not None:
+                DISPOSITIVO = dev
                 return dati, f"{dev} ({nome})", ""
         finally:
             try:

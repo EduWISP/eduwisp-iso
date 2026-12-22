@@ -177,7 +177,9 @@ if ANSIBLE_ROLES_PATH=$BASE ANSIBLE_NOCOLOR=1 ANSIBLE_PIPELINING=1 ansible-playb
   fi
   # Credenziali generate durante l'installazione (passphrase Borg, servono a ripristinare):
   # aggiunte al file da copiare fuori dal server e poi cancellare.
-  CRED=$STATO/EDUWISP-CREDENZIALI.txt
+  CRED=$(find "$STATO" -maxdepth 1 -name 'EDUWISP-CREDENZIALI*.txt' -print -quit)
+  CRED=${CRED:-$STATO/EDUWISP-CREDENZIALI.txt}
+  NOMECRED=$(basename "$CRED" .txt)
   if [ -f "$CRED" ]; then
     for i in school:Scuola family:Famiglia; do
       pf=/etc/${i%%:*}/borg_passphrase
@@ -211,7 +213,7 @@ if ANSIBLE_ROLES_PATH=$BASE ANSIBLE_NOCOLOR=1 ANSIBLE_PIPELINING=1 ansible-playb
     cat > /etc/issue.d/eduwisp-accesso.issue <<F
 Accesso con la chiave SSH delle risposte:  ssh -p $PORTA root@$IP
 Impronta del server (ED25519): $IMPRONTA
-Credenziali cifrate per le tue chiavi: /root/EDUWISP-CREDENZIALI.age (age -d -i chiave_privata)
+Credenziali cifrate per le tue chiavi: /root/$NOMECRED.age (age -d -i chiave_privata)
 
 F
   else
@@ -236,7 +238,7 @@ F
 
 EduWISP ($ETICHETTA) beta   server $SITO   IP $IP
 $(printf "%b" "$WEB")Solo dati di esempio. $CERTNOTA
-Credenziali e codice dei dati: /root/EDUWISP-CREDENZIALI.txt (copiale fuori dal server)
+Credenziali e codice dei dati: /root/$NOMECRED.txt (copiale fuori dal server)
 Apertura dei dati all'avvio: $SBLOCCO
 Pannello di gestione: https://$IP:9443  (utente admin, la password di root scelta nell'installatore)
 Impronta del pannello (SHA-256): $PANNELLO

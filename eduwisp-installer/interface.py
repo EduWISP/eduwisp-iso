@@ -429,7 +429,7 @@ class Installatore(Gtk.Window):
         self.etichetta_codice = Gtk.Label(selectable=False)
         self.etichetta_codice.get_style_context().add_class("codice")
         b.add(self.etichetta_codice)
-        b.add(etichetta("Una copia è in /root/EDUWISP-CREDENZIALI.txt (chiave e credenziali), dentro la parte cifrata.", "spiega"))
+        b.add(etichetta("Una copia è in /root/EDUWISP-CREDENZIALI-….txt (chiave e credenziali), dentro la parte cifrata.", "spiega"))
         self.pannello = etichetta("", "spiega")
         b.add(self.pannello)
         self.errore_sblocco = etichetta("", "errore")
@@ -561,7 +561,7 @@ class Installatore(Gtk.Window):
         self.etichetta_codice.set_text(self.codice)
         # Dove accedere e con quali credenziali: prima che le password vengano cancellate (sotto).
         self.pannello.set_text("Dove accedere, dopo il primo avvio:\n" + "\n".join(checks.accessi(self.r))
-                               + "\nUna copia è in /root/EDUWISP-CREDENZIALI.txt. Al primo accesso al pannello "
+                               + f"\nUna copia è in /root/{checks.nome_credenziali(self.r)}.txt. Al primo accesso al pannello "
                                "colleghi l'app di autenticazione.")
         s = ultimo.get("sblocco", "")
         if s.startswith("non riuscito"):
@@ -665,11 +665,12 @@ class Automatica(Gtk.Window):
         if s.startswith("non riuscito"):
             self.errore.set_text("Apertura automatica dei dati NON collegata: " + s[len("non riuscito: "):])
         if ultimo.get("cifrate"):
-            # Codice e password sono in /root/EDUWISP-CREDENZIALI.age, cifrati per le chiavi SSH:
-            # nessuno deve ricopiarli dallo schermo.
+            # Codice e password sono cifrati per le chiavi SSH: nessuno deve ricopiarli dallo schermo.
+            nome = ultimo.get("nome", "EDUWISP-CREDENZIALI")
             self.conto.set_text("Installazione completata: riavvio tra 10 secondi")
-            self.stato.set_text("Codice dei dati e password, cifrati per le tue chiavi SSH: "
-                                "/root/EDUWISP-CREDENZIALI.age (age -d -i chiave_privata).")
+            self.stato.set_text(f"Codice dei dati e password, cifrati per le tue chiavi SSH: /root/{nome}.age"
+                                + (", e una copia sulla chiavetta" if ultimo.get("chiavetta") else "")
+                                + " (age -d -i chiave_privata).")
             GLib.timeout_add_seconds(10, lambda: subprocess.run([ENGINE, "riavvia"], check=False) and False)
             return
         # Nessuna chiave adatta ad age: il codice va ricopiato a mano, come nell'installazione guidata.
@@ -741,6 +742,7 @@ def main():
         impronta = automatica.impronta(dati)
         r, errore = checks.automatiche(dati, [d["path"] for d in dischi()])
         r["impronta_risposte"] = impronta
+        r["volume_risposte"] = automatica.DISPOSITIVO
     if dati is not None and not errore and automatica.appena_installata(automatica.segno_sul_disco(r["disco"]), impronta):
         mostra(GiaInstallata(origine))
     elif dati is not None and not errore:
