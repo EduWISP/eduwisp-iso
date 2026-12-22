@@ -39,6 +39,13 @@
     eduwisp_crowdsec_enforce: true
     eduwisp_proxy_only: "{{ exposure == 'proxy' }}"
     eduwisp_proxy_addresses: "{{ proxy_addresses | default([]) }}"
+    # Il backup è uno solo per la macchina e lo configura la scuola: con la famiglia sulla stessa
+    # VM comprende anche il suo database e le sue cartelle (prima restava fuori).
+    eduwisp_backup_databases: "{{ ['school', 'family'] if 'family' in componenti else ['school'] }}"
+    eduwisp_backup_paths: >-
+      {{ ['/etc/school', '/etc/nginx', '/etc/valkey', '/etc/nftables.conf', '/etc/fail2ban/jail.d',
+          '/etc/ssh/sshd_config.d', '/opt/school/media', '/var/lib/school/privato']
+         + (['/etc/family', '/opt/family/media', '/var/lib/family/privato'] if 'family' in componenti else []) }}
   roles:
     - role: ansible-eduwisp
       when: "'school' in componenti"
