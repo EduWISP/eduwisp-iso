@@ -2,8 +2,11 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.1.6 — 2026-12-22
+
 - Installer, pagina Rete: i due campi **IPv6 affiancati**. Uno sotto l'altro, su uno schermo 1280×800 (la console di Proxmox) il «Gateway IPv6» restava fuori dalla finestra finché non ci si arrivava col Tab. Emerso reinstallando il proxy da ISO v1.1.5. / *Installer, Network page: the two IPv6 fields side by side; the IPv6 gateway was off-screen at 1280×800.*
 - Installer, componente Proxy: il riquadro dei siti è **alto sei righe**, con la barra di scorrimento (prima una riga sola), e **Tab passa al campo successivo** invece di scrivere un carattere di tabulazione. / *Installer, Proxy: the site list box is six lines tall and scrolls; Tab moves to the next field.*
+- Ruoli invariati rispetto alla v1.1.5. / *Roles unchanged from v1.1.5.*
 
 ## v1.1.5 — 2026-12-21
 
