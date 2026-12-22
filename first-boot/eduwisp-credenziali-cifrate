@@ -1,0 +1,54 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Michele Salerno e i contributori di EduWISP
+"""Fine del primo avvio di un'installazione automatica (ADR-0041).
+
+  eduwisp-credenziali-cifrate FILE.txt
+
+Cifra il file delle credenziali, ora completo (con la passphrase Borg), con age per le chiavi SSH
+di root e lo salva in /root/NOME.age. L'amministratore se lo copia fuori dal server.
+"""
+
+import os
+import subprocess
+import sys
+import tempfile
+
+CHIAVI = "/root/.ssh/authorized_keys"
+
+
+def destinatari(testo):
+    return [r.strip() for r in testo.splitlines() if r.split()[:1] and r.split()[0] in ("ssh-ed25519", "ssh-rsa")]
+
+
+def cifra(testo, chiavi):
+    fd, elenco = tempfile.mkstemp(prefix="eduwisp-age-")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write("\n".join(chiavi) + "\n")
+        return subprocess.run(["age", "--armor", "-R", elenco], input=testo.encode(), capture_output=True,
+                              check=True).stdout
+    finally:
+        os.unlink(elenco)
+
+
+def main(args):
+    if len(args) != 1:
+        sys.exit(__doc__)
+    with open(args[0]) as f:
+        testo = f.read()
+    with open(CHIAVI) as f:
+        chiavi = destinatari(f.read())
+    if not chiavi:
+        print("Nessuna chiave SSH adatta ad age: niente copia cifrata.")
+        return
+    uscita = "/root/" + os.path.basename(args[0]).removesuffix(".txt") + ".age"
+    cifrato = cifra(testo, chiavi)
+    fd = os.open(uscita, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(cifrato)
+    print(f"Copia cifrata aggiornata: {uscita}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

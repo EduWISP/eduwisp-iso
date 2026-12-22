@@ -47,6 +47,10 @@ esac
 
 SITO=$(leggi sito)
 AMMINISTRAZIONE=$(leggi amministrazione)  # servono anche dopo, quando le risposte sono già cancellate
+# Installazione automatica (ADR-0041): le chiavi SSH sono già al loro posto, niente accesso
+# con password da aprire. Si legge adesso: le risposte si cancellano prima della fine.
+AUTOMATICA=""
+[ -f "$R/automatica" ] && [ -s /root/.ssh/authorized_keys ] && AUTOMATICA=1
 SITO_SCUOLA=$(leggi sito_scuola)
 SITO_FAMIGLIA=$(leggi sito_famiglia)
 
@@ -186,15 +190,15 @@ if ANSIBLE_ROLES_PATH=$BASE ANSIBLE_NOCOLOR=1 ANSIBLE_PIPELINING=1 ansible-playb
       [ -s "$pf" ] && printf '[Backup Borg · %s] passphrase per ripristinare gli archivi:\n  %s\n\n' "${i##*:}" "$(cat "$pf")" >> "$CRED"
     done
   fi
+  # Installazione automatica: la copia cifrata si rifà col file ora completo (passphrase Borg).
+  if [ -n "$AUTOMATICA" ] && [ -f "$CRED" ]; then
+    "$BASE/first-boot/eduwisp-credenziali-cifrate" "$CRED" || true
+  fi
   IP=$(hostname -I | awk '{print $1}')
   # Primo accesso obbligatorio via SSH: si apre solo adesso, a firewall attivo.
   install -m 0755 "$BASE/first-boot/eduwisp-start-config" /usr/local/sbin/eduwisp-start-config
   install -m 0644 "$BASE"/first-boot/eduwisp-first-login.{service,timer} /etc/systemd/system/
   systemctl daemon-reload
-  # Installazione automatica (ADR-0041): le chiavi SSH sono già al loro posto, niente accesso
-  # con password da aprire.
-  AUTOMATICA=""
-  [ -f "$R/automatica" ] && [ -s /root/.ssh/authorized_keys ] && AUTOMATICA=1
   if [ -z "$AUTOMATICA" ]; then
     systemctl enable eduwisp-first-login.service
     eduwisp-start-config riapri
