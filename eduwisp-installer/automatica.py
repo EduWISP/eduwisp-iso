@@ -5,6 +5,9 @@
 Le risposte stanno su un volume con etichetta CIDATA (come il NoCloud di cloud-init, anche il
 disco cloud-init di Proxmox) o EDUWISPAUTO: chiavetta USB, secondo lettore CD, disco virtuale.
 Il file è eduwisp.json, oppure user-data se contiene JSON (con cicustom di Proxmox).
+
+Una sola chiavetta può servire più macchine: in «macchine» ognuna ha le sue risposte e il MAC di
+una sua scheda di rete; «comune» vale per tutte. L'installatore sceglie quella con un suo MAC.
 """
 
 import json
@@ -77,3 +80,45 @@ def cerca():
             except OSError:
                 pass
     return None, "", ""
+
+
+def mac_locali():
+    """MAC delle schede di rete di questa macchina, in minuscolo."""
+    trovati = set()
+    try:
+        nomi = os.listdir("/sys/class/net")
+    except OSError:
+        return trovati
+    for nome in nomi:
+        if nome == "lo":
+            continue
+        try:
+            with open(f"/sys/class/net/{nome}/address") as f:
+                trovati.add(f.read().strip().lower())
+        except OSError:
+            pass
+    return trovati
+
+
+def scegli(dati, mac):
+    """(risposte di questa macchina, nome, errore) da un file con una o più macchine."""
+    if not isinstance(dati, dict) or "macchine" not in dati:
+        return dati, "", ""
+    macchine = dati.get("macchine")
+    comune = dati.get("comune") or {}
+    if not isinstance(macchine, dict) or not isinstance(comune, dict):
+        return None, "", "«macchine» e «comune» devono essere oggetti JSON."
+    mac = {m.lower() for m in mac}
+    trovate = []
+    for nome, m in macchine.items():
+        suoi = m.get("mac", []) if isinstance(m, dict) else []
+        suoi = [suoi] if isinstance(suoi, str) else suoi
+        if {x.lower() for x in suoi} & mac:
+            trovate.append(nome)
+    if len(trovate) != 1:
+        quanti = "nessuna macchina" if not trovate else "più macchine (" + ", ".join(trovate) + ")"
+        return None, "", f"{quanti} con un MAC di questa macchina ({', '.join(sorted(mac)) or 'nessuna scheda'})."
+    nome = trovate[0]
+    unite = {"eduwisp": dati.get("eduwisp"), **comune, **{k: v for k, v in macchine[nome].items() if k != "mac"}}
+    return unite, nome, ""
+

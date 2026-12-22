@@ -61,6 +61,8 @@ La prima cosa che fa l'installatore è cercare una **chiavetta delle risposte**:
 - **Macchina fisica:** una chiavetta USB preparata con `risposte/eduwisp-risposte chiavetta RISPOSTE.json /dev/sdX`.
 - **VM (Proxmox o altro):** una piccola ISO, `risposte/eduwisp-risposte iso RISPOSTE.json risposte.iso`, nel secondo lettore CD.
 
+**Una sola chiavetta per tutte le macchine:** in `macchine` ognuna ha le sue risposte e il `mac` di una sua scheda di rete, mentre `comune` vale per tutte (vedi [`esempio-tutte.json`](risposte/esempio-tutte.json)). L'installatore prende le risposte della macchina con un suo MAC. Se nessuna corrisponde, si apre l'installatore guidato.
+
 Il file ha gli stessi campi delle pagine dell'installatore (vedi gli esempi in [`risposte/`](risposte)), più due obbligatori: `"cancella_disco": true` e `chiavi_ssh`, le tue chiavi pubbliche. **Non contiene mai password in chiaro:**
 
 - con `"root_password": "chiedi"`, `eduwisp-risposte` chiede la password di root senza mostrarla e scrive solo le impronte (root e pannello di gestione);
@@ -70,7 +72,7 @@ Si entra subito con la chiave (`ssh -p PORTA root@IP`), senza la procedura del p
 
 Nell'esempio del proxy i domini `example.org` vanno sostituiti: il controllo rifiuta di pubblicare domini d'esempio.
 
-🇬🇧 *The installer first looks for an answers volume labelled `EDUWISPAUTO` (or `CIDATA`) holding `eduwisp.json`: a USB stick, or a small ISO in a VM's second CD drive, both made with `risposte/eduwisp-risposte`. It shows the summary for 30 seconds (Esc to cancel), then installs unattended. The file never holds cleartext passwords (only hashes, or generated ones); you log in with your SSH key, and the data code is encrypted for your SSH keys in `/root/EDUWISP-CREDENZIALI.age`.*
+🇬🇧 *The installer first looks for an answers volume labelled `EDUWISPAUTO` (or `CIDATA`) holding `eduwisp.json`, which may describe several machines, each picked by the MAC address of one of its network cards: a USB stick, or a small ISO in a VM's second CD drive, both made with `risposte/eduwisp-risposte`. It shows the summary for 30 seconds (Esc to cancel), then installs unattended. The file never holds cleartext passwords (only hashes, or generated ones); you log in with your SSH key, and the data code is encrypted for your SSH keys in `/root/EDUWISP-CREDENZIALI.age`.*
 
 ## Costruire / Build
 

@@ -11,6 +11,9 @@ Le password non stanno mai nel file. Se nel file c'è "root_password": "chiedi",
 la password di root da terminale (senza mostrarla) e scrive solo le impronte: crypt per root,
 scrypt per il pannello di gestione. Senza, le password le genera l'installatore e finiscono,
 cifrate per le chiavi SSH del file, in /root/EDUWISP-CREDENZIALI.age.
+
+Una sola chiavetta per più macchine: {"eduwisp": 1, "comune": {...}, "macchine": {"nome": {"mac": "…", ...}}}.
+Ogni macchina prende le sue risposte dal MAC di una sua scheda di rete.
 """
 
 import base64
@@ -58,33 +61,74 @@ def carica(percorso):
         dati = json.load(f)
     if not isinstance(dati, dict):
         sys.exit("Il file deve contenere un oggetto JSON.")
-    for vietato in ("password", "password2", "root", "root2"):
-        if vietato in dati:
-            sys.exit(f"Il file contiene «{vietato}»: le password in chiaro non si mettono nel file.")
+    for parte in parti(dati):
+        for vietato in ("password", "password2", "root", "root2"):
+            if vietato in parte:
+                sys.exit(f"Il file contiene «{vietato}»: le password in chiaro non si mettono nel file.")
     return dati
 
 
+def parti(dati):
+    """Gli oggetti del file dove possono stare le risposte: tutto, oppure comune e ogni macchina."""
+    if "macchine" not in dati:
+        return [dati]
+    return [dati.get("comune") or {}, *[m for m in (dati.get("macchine") or {}).values() if isinstance(m, dict)]]
+
+
 def prepara(dati):
-    """Risposte finali: chiede la password se serve, poi controlla tutto con l'installatore."""
-    dati = dict(dati)
-    if dati.pop("root_password", None) == "chiedi":
-        password = chiedi_password()
-        dati["root_hash"] = impronta_root(password)
-        dati["pannello_hash"] = impronta_pannello(password)
-        del password
+    """Risposte finali: chiede la password dove serve, poi controlla tutto con l'installatore."""
+    dati = json.loads(json.dumps(dati))
+    for parte in parti(dati):
+        if parte.pop("root_password", None) == "chiedi":
+            nome = parte.get("sito") or "tutte le macchine"
+            print(f"Password di root per {nome}.")
+            password = chiedi_password()
+            parte["root_hash"] = impronta_root(password)
+            parte["pannello_hash"] = impronta_pannello(password)
+            del password
     controlla(dati)
     return dati
 
 
-def controlla(dati):
+def moduli():
     qui = os.path.dirname(os.path.realpath(__file__))
     sys.path.insert(0, os.path.join(os.path.dirname(qui), "eduwisp-installer"))
     sys.path.insert(0, "/opt/installer")
     import answers
-    r, errore = answers.automatiche(dati, ["/dev/disco-di-prova"])
-    if errore:
-        sys.exit(errore)
-    print(answers.riassunto(r))
+    import automatica
+    return answers, automatica
+
+
+def controlla(dati):
+    answers, automatica = moduli()
+    if "macchine" not in dati:
+        insiemi = [("", dati)]
+    else:
+        insiemi = []
+        visti = {}
+        tutti = {}
+        for nome, m in (dati.get("macchine") or {}).items():
+            mac = m.get("mac") if isinstance(m, dict) else None
+            mac = [mac] if isinstance(mac, str) else (mac or [])
+            if not mac:
+                sys.exit(f"Macchina «{nome}»: manca «mac», il MAC di una sua scheda di rete.")
+            for x in mac:
+                if x.lower() in visti:
+                    sys.exit(f"Il MAC {x} è sia di «{visti[x.lower()]}» sia di «{nome}».")
+                visti[x.lower()] = nome
+            tutti[nome] = mac
+        for nome, mac in tutti.items():
+            unite, _, errore = automatica.scegli(dati, mac)
+            if errore:
+                sys.exit(f"Macchina «{nome}»: {errore}")
+            insiemi.append((nome, unite))
+    for nome, d in insiemi:
+        r, errore = answers.automatiche(d, ["/dev/disco-di-prova"])
+        if errore:
+            sys.exit((f"Macchina «{nome}»: " if nome else "") + errore)
+        if nome:
+            print(f"=== {nome}")
+        print(answers.riassunto(r) + "\n")
 
 
 def cartella(dati):

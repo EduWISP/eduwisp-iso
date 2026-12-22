@@ -1,0 +1,32 @@
+{
+  "eduwisp": 1,
+  "comune": {
+    "cancella_disco": true,
+    "disco": "auto",
+    "gateway": "192.168.1.1",
+    "dns": "9.9.9.9 1.1.1.1",
+    "amministrazione": "192.168.1.0/24",
+    "porta": "2400",
+    "apertura": "tpm",
+    "email": "admin@example.org",
+    "chiavi_ssh": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEsempioEsempioEsempioEsempioEsempio0000 admin@example"]
+  },
+  "macchine": {
+    "scuola": {
+      "mac": "52:54:00:00:00:27",
+      "componenti": "school family",
+      "ip": "192.168.1.27/24",
+      "sito": "eduwisp.example.org",
+      "sito_scuola": "scuola.example.org",
+      "sito_famiglia": "famiglia.example.org",
+      "esposizione": "proxy",
+      "proxy": "192.168.1.30"
+    },
+    "backup": {
+      "mac": "52:54:00:00:00:29",
+      "componenti": "backup",
+      "ip": "192.168.1.29/24",
+      "sito": "backup.example.org"
+    }
+  }
+}

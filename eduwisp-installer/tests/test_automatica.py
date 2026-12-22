@@ -150,3 +150,37 @@ def test_credenziali_cifrate_per_le_chiavi_ssh(tmp_path, monkeypatch):
     assert chiaro.decode() == testo
     # Nessuna chiave adatta ad age (solo ECDSA): niente copia, il codice si ricopia a mano.
     assert not E.cifra_per_chiavi(testo, ["ecdsa-sha2-nistp256 " + "A" * 60])
+
+
+TUTTE = {"eduwisp": 1, "comune": {k: v for k, v in BASE.items() if k not in ("eduwisp", "ip", "sito")},
+         "macchine": {"uno": {"mac": "BC:24:11:00:00:01", "ip": "192.168.1.29/24", "sito": "uno.example.org"},
+                      "due": {"mac": ["bc:24:11:00:00:02", "bc:24:11:00:00:03"], "ip": "192.168.1.30/24",
+                              "sito": "due.example.org"}}}
+
+
+def test_una_chiavetta_per_piu_macchine_per_mac():
+    d, nome, errore = A.scegli(TUTTE, {"bc:24:11:00:00:01", "52:54:00:aa:bb:cc"})
+    assert errore == "" and nome == "uno" and d["ip"] == "192.168.1.29/24" and "mac" not in d
+    assert R.automatiche(d, ["/dev/sda"])[1] == ""
+    d, nome, _ = A.scegli(TUTTE, {"BC:24:11:00:00:03"})
+    assert nome == "due" and d["sito"] == "due.example.org" and d["componenti"] == "backup"
+
+
+def test_nessuna_macchina_o_piu_di_una():
+    assert "nessuna macchina" in A.scegli(TUTTE, {"52:54:00:aa:bb:cc"})[2]
+    assert "più macchine" in A.scegli(TUTTE, {"bc:24:11:00:00:01", "bc:24:11:00:00:02"})[2]
+    # Un file per una sola macchina, senza «macchine», resta com'è.
+    assert A.scegli(BASE, set()) == (BASE, "", "")
+
+
+def test_strumento_controlla_tutte_le_macchine(capsys):
+    strumento().controlla(TUTTE)
+    assert "=== uno" in capsys.readouterr().out
+    doppio = json.loads(json.dumps(TUTTE))
+    doppio["macchine"]["due"]["mac"] = "bc:24:11:00:00:01"
+    try:
+        strumento().controlla(doppio)
+    except SystemExit as e:
+        assert "sia di" in str(e)
+    else:
+        raise AssertionError("doveva rifiutare il MAC doppio")

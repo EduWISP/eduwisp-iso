@@ -716,6 +716,10 @@ def main():
     dati, origine, errore = automatica.cerca()
     r = {}
     if dati is not None:
+        dati, nome, errore = automatica.scegli(dati, automatica.mac_locali())
+        if nome:
+            origine += f", macchina «{nome}»"
+    if dati is not None and not errore:
         r, errore = checks.automatiche(dati, [d["path"] for d in dischi()])
     if dati is not None and not errore:
         mostra(Automatica(r, origine))
