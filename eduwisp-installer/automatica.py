@@ -10,8 +10,10 @@ Una sola chiavetta può servire più macchine: in «macchine» ognuna ha le sue 
 una sua scheda di rete; «comune» vale per tutte. L'installatore sceglie quella con un suo MAC.
 """
 
+import hashlib
 import json
 import os
+import time
 import subprocess
 import tempfile
 
@@ -121,4 +123,58 @@ def scegli(dati, mac):
     nome = trovate[0]
     unite = {"eduwisp": dati.get("eduwisp"), **comune, **{k: v for k, v in macchine[nome].items() if k != "mac"}}
     return unite, nome, ""
+
+
+# --- protezione dal giro infinito -------------------------------------------------------------
+# Se la macchina riparte dalla ISO dopo un'installazione automatica, la chiavetta c'è ancora e le
+# risposte sono le stesse: senza questo controllo cancellerebbe il sistema appena installato.
+SEGNO = "etc/eduwisp/installazione-automatica"
+FINESTRA = 12 * 3600
+
+
+def impronta(dati):
+    """Impronta delle risposte di questa macchina, prima delle password generate."""
+    return hashlib.sha256(json.dumps(dati, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+def segno(impronta_risposte, quando=None):
+    return json.dumps({"risposte": impronta_risposte, "quando": int(quando or time.time())}) + "\n"
+
+
+def appena_installata(testo_segno, impronta_risposte, adesso=None):
+    """True se il segno dice: stesse risposte, installata da meno di FINESTRA secondi."""
+    try:
+        d = json.loads(testo_segno)
+        eta = (adesso or time.time()) - int(d["quando"])
+    except (ValueError, KeyError, TypeError):
+        return False
+    return d.get("risposte") == impronta_risposte and 0 <= eta < FINESTRA
+
+
+def segno_sul_disco(disco):
+    """Il segno sulla partizione «sistema» del disco, se c'è (montata in sola lettura)."""
+    try:
+        uscita = subprocess.run(["lsblk", "-rpno", "PATH,LABEL", disco], capture_output=True, text=True,
+                                check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    parti = [r.split()[0] for r in uscita.splitlines() if len(r.split()) == 2 and r.split()[1] == "sistema"]
+    for dev in parti:
+        punto = tempfile.mkdtemp(prefix="eduwisp-sistema-")
+        try:
+            if subprocess.run(["mount", "-o", "ro", dev, punto], capture_output=True).returncode:
+                continue
+            try:
+                with open(os.path.join(punto, SEGNO)) as f:
+                    return f.read()
+            except OSError:
+                return ""
+            finally:
+                subprocess.run(["umount", punto], capture_output=True)
+        finally:
+            try:
+                os.rmdir(punto)
+            except OSError:
+                pass
+    return ""
 

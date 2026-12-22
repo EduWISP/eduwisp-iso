@@ -337,6 +337,11 @@ def servizi(r, codice, sblocco, serv):
     scrivi(f"{base}/password", str(r.get("password_hash") or r.get("password", "")), 0o600)
     if r.get("automatica"):
         scrivi(f"{base}/automatica", "sì", 0o600)
+    if r.get("impronta_risposte"):
+        # Sul sistema in chiaro: l'installatore lo legge se la macchina riparte dalla ISO (ADR-0041).
+        os.makedirs(T + "/etc/eduwisp", exist_ok=True)
+        scrivi("/etc/eduwisp/installazione-automatica",
+               json.dumps({"risposte": r["impronta_risposte"], "quando": int(time.time())}) + "\n", 0o644)
     for k in ("sito_scuola", "sito_famiglia", "demo", "tls_metodo", "tls_cert", "tls_key",
               "acme_email", "dns_provider", "dns_credenziali"):
         if r.get(k):

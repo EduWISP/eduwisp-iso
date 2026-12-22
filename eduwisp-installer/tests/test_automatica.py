@@ -196,3 +196,12 @@ def test_impronta_django_valida():
     assert errore == "" and r["password"] == "" and r["password_hash"] == h
     assert "password EduWISP delle risposte" in "\n".join(R.accessi(dict(r, componenti="school", sito_scuola="s.example.org")))
     assert "pbkdf2" in R.automatiche(dict(BASE, password_hash="pbkdf2_sha256$1$x$y"), ["/dev/sda"])[1]
+
+
+def test_protezione_dal_giro_infinito():
+    i = A.impronta(BASE)
+    assert i == A.impronta(dict(reversed(list(BASE.items()))))
+    assert A.appena_installata(A.segno(i, 1000), i, adesso=1000 + 3600)
+    assert not A.appena_installata(A.segno(i, 1000), i, adesso=1000 + 13 * 3600)
+    assert not A.appena_installata(A.segno("altra", 1000), i, adesso=1100)
+    assert not A.appena_installata("", i) and not A.appena_installata("rotto", i)

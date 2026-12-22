@@ -691,6 +691,24 @@ class Automatica(Gtk.Window):
             self.errore.set_text("Non corrisponde: ricontrolla il codice che hai scritto.")
 
 
+class GiaInstallata(Gtk.Window):
+    """La macchina è ripartita dalla ISO subito dopo un'installazione automatica: non si rifà."""
+
+    def __init__(self, origine):
+        super().__init__(title="EduWISP")
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=40)
+        b.pack_start(etichetta("Installazione già fatta", "titolo"), False, False, 0)
+        b.pack_start(etichetta(f"Questa macchina è stata installata da poco con le stesse risposte ({origine}). "
+                               "Non la cancello di nuovo.", "avviso"), False, False, 0)
+        b.pack_start(etichetta("Togli la ISO dell'installatore (o la chiavetta) e riavvia: si avvia il sistema installato. "
+                               "Per reinstallare davvero, avvia senza la chiavetta delle risposte.", "spiega"), False, False, 0)
+        pulsante = Gtk.Button(label="Spegni", halign=Gtk.Align.END)
+        pulsante.connect("clicked", lambda _: subprocess.run(["systemctl", "poweroff"], check=False))
+        b.pack_end(pulsante, False, False, 0)
+        self.add(b)
+        self.connect("delete-event", lambda *_: True)
+
+
 def mostra(f):
     s = Gdk.Screen.get_default()
     f.set_default_size(s.get_width(), s.get_height())
@@ -720,8 +738,12 @@ def main():
         if nome:
             origine += f", macchina «{nome}»"
     if dati is not None and not errore:
+        impronta = automatica.impronta(dati)
         r, errore = checks.automatiche(dati, [d["path"] for d in dischi()])
-    if dati is not None and not errore:
+        r["impronta_risposte"] = impronta
+    if dati is not None and not errore and automatica.appena_installata(automatica.segno_sul_disco(r["disco"]), impronta):
+        mostra(GiaInstallata(origine))
+    elif dati is not None and not errore:
         mostra(Automatica(r, origine))
     else:
         f = Installatore()
