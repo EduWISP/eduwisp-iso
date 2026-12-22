@@ -17,10 +17,10 @@ gi.require_version("GdkPixbuf", "2.0")
 from gi.repository import Gdk, GdkPixbuf, GLib, Gtk  # noqa: E402
 
 import answers as checks  # noqa: E402
+import automatica  # noqa: E402
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 ENGINE = os.environ.get("EDUWISP_ENGINE", os.path.join(QUI, "engine.py"))
-APERTURA = {"tpm": "TPM di questo server", "tang": "servizio Tang {tang}", "mano": "a mano, con il codice a ogni avvio"}
 
 
 def tpm_presente():
@@ -56,12 +56,25 @@ def etichetta(testo, classe=None):
     return e
 
 
+# Etichette dei supporti da non cancellare mai: la ISO dell'installatore e la chiavetta delle risposte.
+SUPPORTI = ("EDUWISP",) + automatica.ETICHETTE
+
+
+def etichette(d):
+    """Etichette del disco e delle sue partizioni, in maiuscolo."""
+    return {(d.get("label") or "").upper()} | {e for c in d.get("children") or [] for e in etichette(c)}
+
+
+def adatti(blocchi):
+    """Dischi interi scrivibili da almeno 20 GB, senza l'installatore e la chiavetta delle risposte."""
+    return [x for x in blocchi if x["type"] == "disk" and not x["ro"] and int(x["size"]) >= 20 * 10**9
+            and not etichette(x) & set(SUPPORTI) and not x["path"].startswith(("/dev/zram", "/dev/loop"))]
+
+
 def dischi():
-    """Dischi interi scrivibili da almeno 20 GB, senza quello da cui si avvia l'installatore."""
     d = json.loads(subprocess.run(
-        ["lsblk", "-bdJo", "PATH,SIZE,MODEL,TYPE,RO,FSTYPE,LABEL"], capture_output=True, text=True, check=True).stdout)
-    return [x for x in d["blockdevices"] if x["type"] == "disk" and not x["ro"] and int(x["size"]) >= 20 * 10**9
-            and x["label"] != "EDUWISP" and not x["path"].startswith(("/dev/zram", "/dev/loop"))]
+        ["lsblk", "-bJo", "PATH,SIZE,MODEL,TYPE,RO,FSTYPE,LABEL"], capture_output=True, text=True, check=True).stdout)
+    return adatti(d["blockdevices"])
 
 
 def stabile(dev):
@@ -146,6 +159,9 @@ class Installatore(Gtk.Window):
         b.add(etichetta("Questo programma installa un server EduWISP."))
         b.add(etichetta("Ti servono: un indirizzo IP libero, un dominio e la connessione a Internet."))
         b.add(etichetta("Versione beta: usa solo dati di esempio, mai dati veri di minori.", "avviso"))
+        # Risposte automatiche trovate ma non valide (ADR-0041): il perché, sopra a tutto.
+        self.avviso_risposte = etichetta("", "errore")
+        b.add(self.avviso_risposte)
         b.add(etichetta("Tastiera (cambiala se i tasti non corrispondono):", "spiega"))
         self.tastiera = Gtk.ComboBoxText()
         for codice, nome in self.TASTIERE:
@@ -413,12 +429,36 @@ class Installatore(Gtk.Window):
         self.etichetta_codice = Gtk.Label(selectable=False)
         self.etichetta_codice.get_style_context().add_class("codice")
         b.add(self.etichetta_codice)
-        b.add(etichetta("Una copia è in /root/EDUWISP-CREDENZIALI.txt (chiave e credenziali), dentro la parte cifrata.", "spiega"))
+        b.add(etichetta("Una copia è in /root/EDUWISP-CREDENZIALI-….txt (chiave e credenziali), dentro la parte cifrata.", "spiega"))
         self.pannello = etichetta("", "spiega")
         b.add(self.pannello)
         self.errore_sblocco = etichetta("", "errore")
         b.add(self.errore_sblocco)
         self.campo(b, "verifica", "Per controllo, scrivi gli ultimi 5 caratteri")
+
+    def precompila(self, r, avviso=""):
+        """Campi già compilati dalle risposte automatiche non valide: si corregge solo l'errore."""
+        self.avviso_risposte.set_text(avviso)
+        for k, e in self.campi.items():
+            if k not in ("password", "password2", "root", "root2") and r.get(k):
+                e.set_text(str(r[k]))
+        comp = r.get("componenti", "").split()
+        if comp:
+            for k, c in self.componenti_scelte.items():
+                c.set_active(k in comp)
+        for gruppo, k in self.esposizione:
+            gruppo.set_active(gruppo.get_active() or k == r.get("esposizione"))
+        for gruppo, k in self.apertura:
+            if k == r.get("apertura") and gruppo.get_sensitive():
+                gruppo.set_active(True)
+        for gruppo, k in self.scelte:
+            if k == r.get("disco"):
+                gruppo.set_active(True)
+        if r.get("rp_sites"):
+            righe = [f"{x['name']} {x['address']} {x.get('port', 8443)} {' '.join(x['domains'])}"
+                     for x in json.loads(r["rp_sites"])]
+            self.proxy_siti.get_buffer().set_text("\n".join(righe))
+        self.demo.set_active(bool(r.get("demo")))
 
     # --- navigazione ----------------------------------------------------------------------
     def vai(self, passo):
@@ -451,36 +491,7 @@ class Installatore(Gtk.Window):
         (self.campi[primo] if primo else self.conferma if passo == riep else self.avanti).grab_focus()
 
     def riassunto(self):
-        comp = self.componenti_attivi()
-        nomi = ", ".join(n for k, n, _ in self.COMPONENTI if k in comp)
-        if "proxy" in comp and self.r.get("ip_wan"):
-            rete = [f"Indirizzo locale (LAN): {self.r['ip']}",
-                    f"Indirizzo pubblico (WAN): {self.r['ip_wan']}   Gateway: {self.r['gateway']}"]
-        else:
-            rete = [f"Indirizzo: {self.r['ip']}   Gateway: {self.r['gateway']}"]
-        if self.r.get("ip6"):
-            rete.append(f"IPv6: {self.r['ip6']}   Gateway: {self.r['gateway6']}")
-        righe = [f"Componenti: {nomi}", "", f"Disco da cancellare: {self.r['disco']}", "",
-                 *rete, f"DNS: {self.r['dns']}", ""]
-        if "school" in comp:
-            righe.append(f"Scuola: https://{self.r['sito_scuola']}" + ("   (con dati di esempio)" if self.r.get("demo") else ""))
-        if "family" in comp:
-            righe.append(f"Famiglia: https://{self.r['sito_famiglia']}")
-        if "proxy" in comp:
-            righe.append(f"Proxy: {len(self.proxy_siti_lista())} siti pubblicati")
-        if "backup" in comp:
-            righe.append("Backup: archivi sul disco principale (cifrati)")
-        if "school" in comp or "family" in comp:
-            e = {"interna": "solo rete interna", "pubblico": "IP pubblico", "proxy": "reverse proxy " + self.r["proxy"]}[self.r["esposizione"]]
-            righe.append(f"Esposizione: {e}")
-        if "school" in comp or "family" in comp:
-            tlsnomi = {"autofirmato": "autofirmato (prove)", "carica": "caricato",
-                       "http01": "Let's Encrypt (HTTP-01)", "dns01": "Let's Encrypt (DNS-01)"}
-            righe.append(f"Certificato: {tlsnomi.get(self.r.get('tls_metodo', 'autofirmato'))}")
-        righe += ["", f"Server: {self.r['sito']}", f"SSH: porta {self.r['porta']}, da {self.r['amministrazione']}",
-                  f"Apertura dei dati: {APERTURA[self.r['apertura']].format(**self.r)}", "",
-                  f"Amministratore: {self.r['utente']} ({self.r['email']})"]
-        return "\n".join(righe)
+        return checks.riassunto(self.r)
 
     def leggi(self):
         self.r.update({k: (e.get_text() if k in ("password", "password2", "root", "root2") else e.get_text().strip())
@@ -550,7 +561,7 @@ class Installatore(Gtk.Window):
         self.etichetta_codice.set_text(self.codice)
         # Dove accedere e con quali credenziali: prima che le password vengano cancellate (sotto).
         self.pannello.set_text("Dove accedere, dopo il primo avvio:\n" + "\n".join(checks.accessi(self.r))
-                               + "\nUna copia è in /root/EDUWISP-CREDENZIALI.txt. Al primo accesso al pannello "
+                               + f"\nUna copia è in /root/{checks.nome_credenziali(self.r)}.txt. Al primo accesso al pannello "
                                "colleghi l'app di autenticazione.")
         s = ultimo.get("sblocco", "")
         if s.startswith("non riuscito"):
@@ -562,20 +573,185 @@ class Installatore(Gtk.Window):
         self.vai(self.p("Codice dei dati"))
 
 
-def main():
-    stile = Gtk.CssProvider()
-    stile.load_from_data(CSS)
-    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), stile, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-    f = Installatore()
+class Automatica(Gtk.Window):
+    """Installazione automatica (ADR-0041): riepilogo, 30 secondi per annullare, poi da sola."""
+
+    ATTESA = 30
+
+    def __init__(self, r, origine):
+        super().__init__(title="EduWISP")
+        self.r, self.origine, self.resta, self.codice = r, origine, self.ATTESA, ""
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=40)
+        b.pack_start(etichetta("Installazione automatica", "titolo"), False, False, 0)
+        b.pack_start(etichetta(f"Risposte da {origine}. Nessuna domanda: il disco qui sotto verrà cancellato.",
+                               "avviso"), False, False, 0)
+        b.pack_start(etichetta(checks.riassunto(r)), False, False, 0)
+        self.conto = etichetta("", "titolo")
+        b.pack_start(self.conto, False, False, 0)
+        self.barra = Gtk.ProgressBar(show_text=True, no_show_all=True)
+        b.pack_start(self.barra, False, False, 0)
+        self.stato = etichetta("", "spiega")
+        b.pack_start(self.stato, False, False, 0)
+        self.errore = etichetta("", "errore")
+        b.pack_start(self.errore, False, False, 0)
+        self.etichetta_codice = Gtk.Label(no_show_all=True)
+        self.etichetta_codice.get_style_context().add_class("codice")
+        b.pack_start(self.etichetta_codice, False, False, 0)
+        self.verifica = Gtk.Entry(no_show_all=True, placeholder_text="Ultimi 5 caratteri del codice")
+        b.pack_start(self.verifica, False, False, 0)
+        self.pulsante = Gtk.Button(label="Annulla e continua a mano (Esc)", halign=Gtk.Align.END)
+        self.collegato = self.pulsante.connect("clicked", lambda _: self.annulla())
+        b.pack_end(self.pulsante, False, False, 0)
+        self.add(b)
+        self.connect("key-press-event", self._tasto)
+        self.connect("delete-event", lambda *_: True)
+        self._aggiorna_conto()
+        GLib.timeout_add_seconds(1, self._scorre)
+
+    def _tasto(self, _w, ev):
+        if ev.keyval == Gdk.KEY_Escape and self.resta > 0:
+            self.annulla()
+
+    def _aggiorna_conto(self):
+        self.conto.set_text(f"Inizio tra {self.resta} secondi")
+
+    def _scorre(self):
+        if self.resta <= 0:
+            return False
+        self.resta -= 1
+        self._aggiorna_conto()
+        if self.resta == 0:
+            self.pulsante.hide()
+            self.conto.set_text("Installazione in corso")
+            self.barra.show()
+            threading.Thread(target=self.lavora, daemon=True).start()
+            return False
+        return True
+
+    def annulla(self):
+        self.resta = -1
+        f = Installatore()
+        f.precompila(self.r, f"Installazione automatica annullata. Risposte da {self.origine}: "
+                             "le password vanno scritte qui.")
+        mostra(f)
+        self.destroy()
+
+    def lavora(self):
+        p = subprocess.Popen([ENGINE, "installa"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        p.stdin.write(json.dumps(self.r))
+        p.stdin.close()
+        ultimo = {}
+        for riga in p.stdout:
+            try:
+                ultimo = json.loads(riga)
+            except ValueError:
+                continue
+            GLib.idle_add(self.progresso, ultimo)
+        GLib.idle_add(self.finito, p.wait(), ultimo)
+
+    def progresso(self, m):
+        self.barra.set_fraction(m.get("percento", 0) / 100)
+        self.barra.set_text(f"{m.get('percento', 0)}%")
+        self.stato.set_text(m.get("testo", ""))
+
+    def finito(self, esito, ultimo):
+        for k in ("password", "password2", "root", "root2"):
+            self.r[k] = ""
+        if esito or not ultimo.get("codice"):
+            self.conto.set_text("Installazione non riuscita")
+            self.errore.set_text(ultimo.get("testo", "errore sconosciuto") + "  Registro: /var/log/eduwisp-installer.log")
+            return
+        s = ultimo.get("sblocco", "")
+        if s.startswith("non riuscito"):
+            self.errore.set_text("Apertura automatica dei dati NON collegata: " + s[len("non riuscito: "):])
+        if ultimo.get("cifrate"):
+            # Codice e password sono cifrati per le chiavi SSH: nessuno deve ricopiarli dallo schermo.
+            nome = ultimo.get("nome", "EDUWISP-CREDENZIALI")
+            self.conto.set_text("Installazione completata: riavvio tra 10 secondi")
+            self.stato.set_text(f"Codice dei dati e password, cifrati per le tue chiavi SSH: /root/{nome}.age"
+                                + (", e una copia sulla chiavetta" if ultimo.get("chiavetta") else "")
+                                + " (age -d -i chiave_privata).")
+            GLib.timeout_add_seconds(10, lambda: subprocess.run([ENGINE, "riavvia"], check=False) and False)
+            return
+        # Nessuna chiave adatta ad age: il codice va ricopiato a mano, come nell'installazione guidata.
+        self.codice = ultimo["codice"]
+        self.conto.set_text("Scrivi il codice dei dati e conservalo FUORI dal server")
+        self.etichetta_codice.set_text(self.codice)
+        self.etichetta_codice.show()
+        self.verifica.show()
+        self.pulsante.set_label("Riavvia")
+        self.pulsante.disconnect(self.collegato)
+        self.pulsante.connect("clicked", self._riavvia)
+        self.pulsante.show()
+        self.verifica.grab_focus()
+
+    def _riavvia(self, _):
+        if self.verifica.get_text().strip().lower() == self.codice[-5:]:
+            subprocess.run([ENGINE, "riavvia"], check=False)
+        else:
+            self.errore.set_text("Non corrisponde: ricontrolla il codice che hai scritto.")
+
+
+class GiaInstallata(Gtk.Window):
+    """La macchina è ripartita dalla ISO subito dopo un'installazione automatica: non si rifà."""
+
+    def __init__(self, origine):
+        super().__init__(title="EduWISP")
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=40)
+        b.pack_start(etichetta("Installazione già fatta", "titolo"), False, False, 0)
+        b.pack_start(etichetta(f"Questa macchina è stata installata da poco con le stesse risposte ({origine}). "
+                               "Non la cancello di nuovo.", "avviso"), False, False, 0)
+        b.pack_start(etichetta("Togli la ISO dell'installatore (o la chiavetta) e riavvia: si avvia il sistema installato. "
+                               "Per reinstallare davvero, avvia senza la chiavetta delle risposte.", "spiega"), False, False, 0)
+        pulsante = Gtk.Button(label="Spegni", halign=Gtk.Align.END)
+        pulsante.connect("clicked", lambda _: subprocess.run(["systemctl", "poweroff"], check=False))
+        b.pack_end(pulsante, False, False, 0)
+        self.add(b)
+        self.connect("delete-event", lambda *_: True)
+
+
+def mostra(f):
     s = Gdk.Screen.get_default()
     f.set_default_size(s.get_width(), s.get_height())
     f.set_decorated(False)
     f.show_all()
     if "--foto" not in sys.argv:
         f.fullscreen()
-    f.vai(0)
-    if len(sys.argv) > 1 and sys.argv[1] == "--foto":
+    if isinstance(f, Installatore):
+        f.vai(0)
+
+
+def main():
+    stile = Gtk.CssProvider()
+    stile.load_from_data(CSS)
+    Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), stile, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    if "--foto" in sys.argv:
+        f = Installatore()
+        mostra(f)
         foto(f, sys.argv[2])
+        Gtk.main()
+        return
+    # Primo passo (ADR-0041): cercare le risposte per l'installazione automatica.
+    dati, origine, errore = automatica.cerca()
+    r = {}
+    if dati is not None:
+        dati, nome, errore = automatica.scegli(dati, automatica.mac_locali())
+        if nome:
+            origine += f", macchina «{nome}»"
+    if dati is not None and not errore:
+        impronta = automatica.impronta(dati)
+        r, errore = checks.automatiche(dati, [d["path"] for d in dischi()])
+        r["impronta_risposte"] = impronta
+        r["volume_risposte"] = automatica.DISPOSITIVO
+    if dati is not None and not errore and automatica.appena_installata(automatica.segno_sul_disco(r["disco"]), impronta):
+        mostra(GiaInstallata(origine))
+    elif dati is not None and not errore:
+        mostra(Automatica(r, origine))
+    else:
+        f = Installatore()
+        if errore:
+            f.precompila(r, f"Risposte automatiche su {origine} non valide: {errore} Continua a mano.")
+        mostra(f)
     Gtk.main()
 
 

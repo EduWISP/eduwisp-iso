@@ -54,6 +54,27 @@ Poi SSH accetta solo la chiave. Tempo scaduto? Dalla console, come root: `eduwis
 
 🇬🇧 *Within 24 hours, from the admin network, log in with the root password chosen in the installer. A mandatory script makes you change it, add and test your SSH key, then turns password login off. There is no shared default password.*
 
+## Installazione automatica / Unattended install
+
+La prima cosa che fa l'installatore è cercare una **chiavetta delle risposte**: un volume con etichetta `EDUWISPDATA` (o `CIDATA`) con dentro `eduwisp.json` ([ADR-0041](https://github.com/EduWISP/docs/blob/main/docs/decisioni/0041-installazione-automatica.md)). Se lo trova ed è valido, mostra il riepilogo per 30 secondi (**Esc** per annullare e proseguire a mano) e installa senza domande. Se il file non va bene, si apre l'installatore di sempre con l'errore e i campi già compilati.
+
+- **Le domande:** `risposte/eduwisp-risposte crea eduwisp.json risposte.iso` chiede da terminale i valori comuni, le **password** (le stesse per tutte le macchine: non si vedono e nel file finiscono solo le impronte) e le macchine una per una. Alla fine crea la ISO. Se `eduwisp.json` c'è già, ripropone i suoi valori: basta Invio. Di solito c'è un solo amministratore, che usa sempre la stessa chiavetta.
+- **Macchina fisica:** una chiavetta USB preparata con `risposte/eduwisp-risposte chiavetta RISPOSTE.json /dev/sdX`.
+- **VM (Proxmox o altro):** una piccola ISO, `risposte/eduwisp-risposte iso RISPOSTE.json risposte.iso`, nel secondo lettore CD.
+
+**Una sola chiavetta per tutte le macchine:** in `macchine` ognuna ha le sue risposte e il `mac` di una sua scheda di rete, mentre `comune` vale per tutte (vedi [`esempio-tutte.json`](risposte/esempio-tutte.json)). L'installatore prende le risposte della macchina con un suo MAC. Se nessuna corrisponde, si apre l'installatore guidato.
+
+Il file ha gli stessi campi delle pagine dell'installatore (vedi gli esempi in [`risposte/`](risposte)), più due obbligatori: `"cancella_disco": true` e `chiavi_ssh`, le tue chiavi pubbliche. **Non contiene mai password in chiaro:**
+
+- con `"root_password": "chiedi"`, `eduwisp-risposte` chiede la password di root senza mostrarla e scrive solo le impronte (root e pannello di gestione);
+- senza, la password di root la genera l'installatore, come sempre quella dell'amministratore EduWISP.
+
+Si entra subito con la chiave (`ssh -p PORTA root@IP`), senza la procedura del primo accesso. Il file delle credenziali prende il nome dal tipo di installazione: `EDUWISP-CREDENZIALI-backup.txt`, `-proxy`, `-scuola-famiglia`… Codice dei dati e password sono in `/root/EDUWISP-CREDENZIALI-<tipo>.txt`, dentro la parte cifrata. Cifrati per le tue chiavi SSH ed25519 o RSA, sono anche in `/root/EDUWISP-CREDENZIALI-<tipo>.age` e, se la chiavetta è scrivibile (quella fatta con `eduwisp-risposte chiavetta`, non una ISO), anche sulla chiavetta come `EDUWISP-CREDENZIALI-<tipo>-<server>.age`. Si leggono con `age -d -i ~/.ssh/CHIAVE FILE.age`. Sulla chiavetta finisce solo la copia cifrata. Se nessuna chiave va bene per `age`, alla fine il codice compare a schermo come nell'installazione guidata.
+
+Nell'esempio del proxy i domini `example.org` vanno sostituiti: il controllo rifiuta di pubblicare domini d'esempio.
+
+🇬🇧 *The installer first looks for an answers volume labelled `EDUWISPDATA` (or `CIDATA`) holding `eduwisp.json`, which may describe several machines, each picked by the MAC address of one of its network cards: a USB stick, or a small ISO in a VM's second CD drive, both made with `risposte/eduwisp-risposte`. It shows the summary for 30 seconds (Esc to cancel), then installs unattended. The file never holds cleartext passwords (only hashes, or generated ones); you log in with your SSH key, and the data code is encrypted for your SSH keys in `/root/EDUWISP-CREDENZIALI.age`.*
+
 ## Costruire / Build
 
 ```bash

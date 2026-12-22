@@ -47,6 +47,10 @@ esac
 
 SITO=$(leggi sito)
 AMMINISTRAZIONE=$(leggi amministrazione)  # servono anche dopo, quando le risposte sono già cancellate
+# Installazione automatica (ADR-0041): le chiavi SSH sono già al loro posto, niente accesso
+# con password da aprire. Si legge adesso: le risposte si cancellano prima della fine.
+AUTOMATICA=""
+[ -f "$R/automatica" ] && [ -s /root/.ssh/authorized_keys ] && AUTOMATICA=1
 SITO_SCUOLA=$(leggi sito_scuola)
 SITO_FAMIGLIA=$(leggi sito_famiglia)
 
@@ -177,20 +181,28 @@ if ANSIBLE_ROLES_PATH=$BASE ANSIBLE_NOCOLOR=1 ANSIBLE_PIPELINING=1 ansible-playb
   fi
   # Credenziali generate durante l'installazione (passphrase Borg, servono a ripristinare):
   # aggiunte al file da copiare fuori dal server e poi cancellare.
-  CRED=$STATO/EDUWISP-CREDENZIALI.txt
+  CRED=$(find "$STATO" -maxdepth 1 -name 'EDUWISP-CREDENZIALI*.txt' -print -quit)
+  CRED=${CRED:-$STATO/EDUWISP-CREDENZIALI.txt}
+  NOMECRED=$(basename "$CRED" .txt)
   if [ -f "$CRED" ]; then
     for i in school:Scuola family:Famiglia; do
       pf=/etc/${i%%:*}/borg_passphrase
       [ -s "$pf" ] && printf '[Backup Borg · %s] passphrase per ripristinare gli archivi:\n  %s\n\n' "${i##*:}" "$(cat "$pf")" >> "$CRED"
     done
   fi
+  # Installazione automatica: la copia cifrata si rifà col file ora completo (passphrase Borg).
+  if [ -n "$AUTOMATICA" ] && [ -f "$CRED" ]; then
+    "$BASE/first-boot/eduwisp-credenziali-cifrate" "$CRED" || true
+  fi
   IP=$(hostname -I | awk '{print $1}')
   # Primo accesso obbligatorio via SSH: si apre solo adesso, a firewall attivo.
   install -m 0755 "$BASE/first-boot/eduwisp-start-config" /usr/local/sbin/eduwisp-start-config
   install -m 0644 "$BASE"/first-boot/eduwisp-first-login.{service,timer} /etc/systemd/system/
   systemctl daemon-reload
-  systemctl enable eduwisp-first-login.service
-  eduwisp-start-config riapri
+  if [ -z "$AUTOMATICA" ]; then
+    systemctl enable eduwisp-first-login.service
+    eduwisp-start-config riapri
+  fi
   # Pannello web di gestione (ADR-0033): stesse reti di SSH, certificato proprio.
   python3 -c 'import json, sys; print(json.dumps({"porta": 9443, "reti": [sys.argv[1]], "nome": sys.argv[2], "sito": sys.argv[2]}))' \
     "$AMMINISTRAZIONE" "$SITO" > /etc/eduwisp-management/conf.json
@@ -201,12 +213,21 @@ if ANSIBLE_ROLES_PATH=$BASE ANSIBLE_NOCOLOR=1 ANSIBLE_PIPELINING=1 ansible-playb
   IMPRONTA=$(ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | awk '{print $2}')
   # Istruzioni del primo accesso: le toglie eduwisp-start-config quando è concluso.
   mkdir -p /etc/issue.d
-  cat > /etc/issue.d/eduwisp-first-login.issue <<F
+  if [ -n "$AUTOMATICA" ]; then
+    cat > /etc/issue.d/eduwisp-accesso.issue <<F
+Accesso con la chiave SSH delle risposte:  ssh -p $PORTA root@$IP
+Impronta del server (ED25519): $IMPRONTA
+Credenziali cifrate per le tue chiavi: /root/$NOMECRED.age (age -d -i chiave_privata)
+
+F
+  else
+    cat > /etc/issue.d/eduwisp-first-login.issue <<F
 PRIMO ACCESSO entro 24 ore, dalla rete di amministrazione:  ssh -p $PORTA root@$IP
 Impronta del server (ED25519): $IMPRONTA
 Scaduto? Entra qui come root e scrivi: eduwisp-start-config riapri
 
 F
+  fi
   # Righe di identità dei server applicativi (indirizzo web).
   WEB=""
   [ -n "$SITO_SCUOLA" ] && WEB="$WEB   Scuola:   https://$SITO_SCUOLA\n"
@@ -221,7 +242,7 @@ F
 
 EduWISP ($ETICHETTA) beta   server $SITO   IP $IP
 $(printf "%b" "$WEB")Solo dati di esempio. $CERTNOTA
-Credenziali e codice dei dati: /root/EDUWISP-CREDENZIALI.txt (copiale fuori dal server)
+Credenziali e codice dei dati: /root/$NOMECRED.txt (copiale fuori dal server)
 Apertura dei dati all'avvio: $SBLOCCO
 Pannello di gestione: https://$IP:9443  (utente admin, la password di root scelta nell'installatore)
 Impronta del pannello (SHA-256): $PANNELLO

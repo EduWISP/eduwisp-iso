@@ -5,6 +5,7 @@
 import ipaddress
 import json
 import re
+import secrets
 
 NOME = re.compile(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -23,10 +24,64 @@ def accessi(r):
     if "family" in comp and r.get("sito_famiglia"):
         righe.append(f"Famiglia — https://{r['sito_famiglia']}")
     if righe:
-        righe.append(f"    accesso: utente «{utente}», password «{password}»")
+        scelta = "la password EduWISP delle risposte" if r.get("password_hash") else f"password «{password}»"
+        righe.append(f"    accesso: utente «{utente}», {scelta}")
     righe.append(f"Pannello di gestione — https://{ip}:9443")
-    righe.append("    accesso: utente «admin», con la password di root scelta qui")
+    if r.get("automatica") and not r.get("root_hash"):
+        righe.append("    accesso: utente «admin», con la password di root qui sopra")
+    else:
+        righe.append("    accesso: utente «admin», con la password di root scelta qui")
     return righe
+
+APERTURA = {"tpm": "TPM di questo server", "tang": "servizio Tang {tang}", "mano": "a mano, con il codice a ogni avvio"}
+NOMI = {"school": "Scuola", "family": "Famiglia", "proxy": "Proxy (bordo)", "backup": "Backup"}
+TLS_NOMI = {"autofirmato": "autofirmato (prove)", "carica": "caricato",
+            "http01": "Let's Encrypt (HTTP-01)", "dns01": "Let's Encrypt (DNS-01)"}
+
+
+TIPI = {"school": "scuola", "family": "famiglia", "proxy": "proxy", "backup": "backup"}
+
+
+def nome_credenziali(r):
+    """Nome del file delle credenziali secondo il tipo di installazione: EDUWISP-CREDENZIALI-backup…"""
+    comp = r.get("componenti", "").split()
+    tipo = "-".join(TIPI[k] for k in TIPI if k in comp) or "server"
+    return f"EDUWISP-CREDENZIALI-{tipo}"
+
+
+def riassunto(r):
+    """Testo del riepilogo prima di cancellare il disco: lo stesso per le pagine e per
+    l'installazione automatica."""
+    comp = r.get("componenti", "").split()
+    nomi = ", ".join(NOMI[k] for k in NOMI if k in comp)
+    if "proxy" in comp and r.get("ip_wan"):
+        rete = [f"Indirizzo locale (LAN): {r['ip']}",
+                f"Indirizzo pubblico (WAN): {r['ip_wan']}   Gateway: {r['gateway']}"]
+    else:
+        rete = [f"Indirizzo: {r['ip']}   Gateway: {r['gateway']}"]
+    if r.get("ip6"):
+        rete.append(f"IPv6: {r['ip6']}   Gateway: {r['gateway6']}")
+    righe = [f"Componenti: {nomi}", "", f"Disco da cancellare: {r['disco']}", "", *rete, f"DNS: {r['dns']}", ""]
+    if "school" in comp:
+        righe.append(f"Scuola: https://{r['sito_scuola']}" + ("   (con dati di esempio)" if r.get("demo") else ""))
+    if "family" in comp:
+        righe.append(f"Famiglia: https://{r['sito_famiglia']}")
+    if "proxy" in comp:
+        righe.append(f"Proxy: {len(json.loads(r.get('rp_sites') or '[]'))} siti pubblicati")
+    if "backup" in comp:
+        righe.append("Backup: archivi sul disco principale (cifrati)")
+    if "school" in comp or "family" in comp:
+        e = {"interna": "solo rete interna", "pubblico": "IP pubblico",
+             "proxy": "reverse proxy " + r.get("proxy", "")}[r["esposizione"]]
+        righe.append(f"Esposizione: {e}")
+        righe.append(f"Certificato: {TLS_NOMI.get(r.get('tls_metodo', 'autofirmato'))}")
+    righe += ["", f"Server: {r['sito']}", f"SSH: porta {r['porta']}, da {r['amministrazione']}",
+              f"Apertura dei dati: {APERTURA[r['apertura']].format(**r)}", "",
+              f"Amministratore: {r['utente']} ({r['email']})"]
+    if r.get("chiavi_ssh"):
+        righe.append(f"Accesso SSH con {len(r['chiavi_ssh'])} chiave/i: niente password")
+    return "\n".join(righe)
+
 
 METODI_TLS = ("autofirmato", "carica", "http01", "dns01")
 PROVIDER_DNS = ("rfc2136", "cloudflare", "route53", "google", "desec", "infomaniak")
@@ -229,11 +284,25 @@ def amministratore(r):
         return "Email non valida."
     if not re.fullmatch(r"[a-z][a-z0-9._-]{2,30}", r["utente"]):
         return "Nome utente: da 3 a 31 caratteri, lettere minuscole, numeri, punto e trattini."
-    for campo, nome in (("password", "EduWISP"), ("root", "root")):
+    # Installazione automatica con la password di root scelta: ne arrivano solo le impronte.
+    campi = [] if r.get("password_hash") else [("password", "EduWISP")]
+    if not r.get("root_hash"):
+        campi.append(("root", "root"))
+    if r.get("password_hash") and not IMPRONTA_DJANGO.fullmatch(r["password_hash"]):
+        return "Impronta della password EduWISP: serve il formato pbkdf2_sha256$… di eduwisp-risposte."
+    for campo, nome in campi:
         if len(r[campo]) < 12:
             return f"Password di {nome}: almeno 12 caratteri."
         if r[campo] != r[campo + "2"]:
             return f"Le due password di {nome} sono diverse."
+    if r.get("root_hash"):
+        if not IMPRONTA_ROOT.fullmatch(r["root_hash"]):
+            return "Impronta della password di root: serve il formato crypt ($y$… o $6$…)."
+        if not IMPRONTA_PANNELLO.fullmatch(r.get("pannello_hash", "")):
+            return "Impronta della password del pannello: serve il formato scrypt$… di eduwisp-risposte."
+        return ""
+    if r.get("password_hash"):
+        return ""
     if r["password"] == r["root"]:
         return "Usa due password diverse per EduWISP e per root."
     return ""
@@ -281,3 +350,78 @@ def rete_di(ip):
         return str(ipaddress.IPv4Interface(ip).network)
     except ValueError:
         return ""
+
+
+# --- installazione automatica (ADR-0041) ---------------------------------------------------
+IMPRONTA_ROOT = re.compile(r"\$(y|6)\$[A-Za-z0-9./$=_-]{20,200}")
+IMPRONTA_DJANGO = re.compile(r"pbkdf2_sha256\$[0-9]{5,8}\$[A-Za-z0-9]{12,64}\$[A-Za-z0-9+/]{43}=")
+IMPRONTA_PANNELLO = re.compile(r"scrypt\$[0-9]+\$[0-9]+\$[0-9]+\$[A-Za-z0-9+/=]{16,64}\$[A-Za-z0-9+/=]{40,64}")
+TIPI_SSH = ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521")
+VERSIONE_RISPOSTE = 1
+# Campi testuali che il file può dare, come i campi delle pagine dell'installatore.
+TESTI = ("componenti", "disco", "ip", "gateway", "dns", "ip6", "gateway6", "ip_wan", "sito", "esposizione",
+         "proxy", "sito_scuola", "sito_famiglia", "amministrazione", "porta", "apertura", "tang", "email",
+         "utente", "tastiera", "tls_metodo", "tls_cert", "tls_key", "acme_email", "dns_provider",
+         "dns_credenziali", "root_hash", "pannello_hash", "password_hash")
+LISTE = ("rp_sites", "bk_clients")
+ALFABETO_PASSWORD = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def chiave_ssh(riga):
+    """«tipo base64 commento» di una chiave pubblica valida, senza opzioni; None altrimenti."""
+    p = str(riga).split()
+    if len(p) >= 2 and p[0] in TIPI_SSH and re.fullmatch(r"[A-Za-z0-9+/]{40,}={0,3}", p[1]):
+        return " ".join(p[:3])
+    return None
+
+
+def password_generata(lunghezza=24):
+    return "".join(secrets.choice(ALFABETO_PASSWORD) for _ in range(lunghezza))
+
+
+def automatiche(dati, dischi=()):
+    """Risposte del file (ADR-0041) → (risposte come le pagine dell'installatore, errore o "").
+
+    Le password che il file non porta (mai in chiaro) si generano qui; con l'impronta di root
+    il campo di root resta vuoto e il motore usa l'impronta."""
+    if not isinstance(dati, dict) or dati.get("eduwisp") != VERSIONE_RISPOSTE:
+        return {}, f"File di risposte: manca «\"eduwisp\": {VERSIONE_RISPOSTE}» (versione del formato)."
+    sconosciuti = sorted(set(dati) - set(TESTI) - set(LISTE) - {"eduwisp", "cancella_disco", "chiavi_ssh", "demo"})
+    if sconosciuti:
+        return {}, "File di risposte: campi sconosciuti: " + ", ".join(sconosciuti) + "."
+    r = {"tastiera": "it", "dns": "9.9.9.9 1.1.1.1", "esposizione": "interna", "apertura": "tpm",
+         "tang": "", "utente": "admin", "tls_metodo": "autofirmato", "porta": "22", "proxy": ""}
+    for k in TESTI:
+        if k in dati:
+            v = dati[k]
+            r[k] = " ".join(map(str, v)) if isinstance(v, list) else str(v)
+    for k in LISTE:
+        if k in dati:
+            if not isinstance(dati[k], list):
+                return {}, f"File di risposte: «{k}» deve essere un elenco."
+            r[k] = json.dumps(dati[k])
+    r["demo"] = "sì" if dati.get("demo") else ""
+    for k in ("ip", "gateway", "sito", "email"):
+        r.setdefault(k, "")
+    if dati.get("cancella_disco") is not True:
+        return r, "File di risposte: manca «\"cancella_disco\": true», la conferma che il disco si può cancellare."
+    chiavi = dati.get("chiavi_ssh") or []
+    valide = [c for c in map(chiave_ssh, chiavi if isinstance(chiavi, list) else [chiavi]) if c]
+    if not valide or len(valide) != len(chiavi if isinstance(chiavi, list) else [chiavi]):
+        return r, "File di risposte: «chiavi_ssh» vuole una o più chiavi SSH pubbliche valide."
+    r["chiavi_ssh"] = valide
+    if r.get("disco", "auto") == "auto":
+        if len(dischi) != 1:
+            return r, f"File di risposte: ci sono {len(dischi)} dischi adatti, scrivi in «disco» quale usare."
+        r["disco"] = dischi[0]
+    if "amministrazione" not in dati:
+        r["amministrazione"] = rete_di(r.get("ip", ""))
+    r["password"] = r["password2"] = "" if r.get("password_hash") else password_generata()
+    r["root"] = r["root2"] = "" if r.get("root_hash") else password_generata()
+    r["automatica"] = "sì"
+    for controllo in (componenti, disco, rete, sito, accesso, tang, amministratore, proxy_siti, certificato):
+        errore = controllo(r)
+        if errore:
+            return r, "File di risposte: " + errore
+    return r, ""
+

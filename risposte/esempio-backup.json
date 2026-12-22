@@ -1,0 +1,16 @@
+{
+  "eduwisp": 1,
+  "cancella_disco": true,
+  "componenti": "backup",
+  "disco": "auto",
+  "ip": "192.168.1.29/24",
+  "gateway": "192.168.1.1",
+  "dns": "9.9.9.9 1.1.1.1",
+  "sito": "backup.example.org",
+  "amministrazione": "192.168.1.0/24",
+  "porta": "2400",
+  "apertura": "tpm",
+  "email": "admin@example.org",
+  "root_password": "chiedi",
+  "chiavi_ssh": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEsempioEsempioEsempioEsempioEsempio0000 admin@example"]
+}
