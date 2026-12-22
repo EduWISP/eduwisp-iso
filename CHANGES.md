@@ -2,6 +2,9 @@
 
 ## Non rilasciato / Unreleased
 
+- Installer, pagina Rete: i due campi **IPv6 affiancati**. Uno sotto l'altro, su uno schermo 1280×800 (la console di Proxmox) il «Gateway IPv6» restava fuori dalla finestra finché non ci si arrivava col Tab. Emerso reinstallando il proxy da ISO v1.1.5. / *Installer, Network page: the two IPv6 fields side by side; the IPv6 gateway was off-screen at 1280×800.*
+- Installer, componente Proxy: il riquadro dei siti è **alto sei righe**, con la barra di scorrimento (prima una riga sola), e **Tab passa al campo successivo** invece di scrivere un carattere di tabulazione. / *Installer, Proxy: the site list box is six lines tall and scrolls; Tab moves to the next field.*
+
 ## v1.1.5 — 2026-12-21
 
 - Ruoli aggiornati: proxy con IPv6 statico facoltativo (`eduwisp_rp_ipv6`); app server con le sole impostazioni per la registrazione dei genitori (ADR-0038), spente: la funzione arriverà con il prossimo rilascio della piattaforma (qui resta `1.0.0-beta.1`). / *Roles updated: optional static IPv6 on the proxy; settings only for parent self-registration, off: the feature itself will come with the next platform release.*
