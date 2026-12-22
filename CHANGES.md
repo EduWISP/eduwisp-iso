@@ -2,7 +2,11 @@
 
 ## Non rilasciato / Unreleased
 
-- VM con Scuola e Famiglia: il backup (uno per macchina, configurato dalla scuola) comprende ora anche il database e le cartelle della famiglia, che prima restavano fuori. Richiede il ruolo con la correzione collegata (stesso ramo in `ansible-eduwisp`). / *School+Family VM: the backup now includes the family database and folders.*
+## v1.1.8 — 2026-12-22
+
+- Ruolo `ansible-eduwisp` aggiornato (`6665846`): i server installano la **piattaforma 1.0.1**, con il **blocco dell'account dopo 5 password sbagliate** (ADR-0040): l'account si sblocca scegliendo una nuova password dal link ricevuto per email, e i telefoni già collegati continuano a funzionare finché la password non cambia. Si accende da solo dove c'è il controllo familiare e la posta in uscita è configurata. / *Role updated: platform 1.0.1, with account lock after 5 wrong passwords (ADR-0040), unlocked from an emailed link; on where family control and outgoing mail are configured.*
+- Lo stesso ruolo **aggiorna i server installati dalla ISO** (prima l'aggiornamento cercava servizi dai nomi fissi, che qui non esistono) e ne corregge il **backup**, che falliva ogni notte per percorsi inesistenti; i dump del database passano dalla parte cifrata del disco. / *The role now upgrades ISO-installed servers and fixes their nightly backup; database dumps stay on the encrypted volume.*
+- VM con Scuola e Famiglia: il backup (uno per macchina, configurato dalla scuola) comprende ora anche il database e le cartelle della famiglia, che prima restavano fuori. Richiede il ruolo con la correzione collegata (`ansible-eduwisp`, incluso qui). / *School+Family VM: the backup now includes the family database and folders.*
 
 ## v1.1.7 — 2026-12-22
 
