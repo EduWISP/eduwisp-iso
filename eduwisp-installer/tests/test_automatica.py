@@ -117,7 +117,7 @@ def test_user_data_non_json_si_ignora(tmp_path):
 
 def test_volumi_per_etichetta(monkeypatch):
     class Uscita:
-        stdout = "/dev/sr0 EDUWISP\n/dev/sr1 cidata\n/dev/sdb1 EDUWISP-DATA\n/dev/sda1\n"
+        stdout = "/dev/sr0 EDUWISP\n/dev/sr1 cidata\n/dev/sdb1 EDUWISPDATA\n/dev/sda1\n"
     monkeypatch.setattr(A.subprocess, "run", lambda *a, **k: Uscita())
     assert A.volumi() == ["/dev/sr1", "/dev/sdb1"]
 
