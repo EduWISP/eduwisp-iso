@@ -1,13 +1,21 @@
 #!/usr/bin/python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Copyright (C) 2026 Michele Salerno e i contributori di EduWISP
-"""Prepara la chiavetta delle risposte per l'installazione automatica (ADR-0041).
+r"""Prepara la chiavetta delle risposte per l'installazione automatica (ADR-0041).
 
-  eduwisp-risposte crea RISPOSTE.json USCITA.iso   fa le domande (password comprese) e crea la ISO;
-                                                   se RISPOSTE.json c'è già, ne ripropone i valori
-  eduwisp-risposte iso RISPOSTE.json USCITA.iso    piccola ISO da collegare alla VM (secondo lettore)
-  eduwisp-risposte chiavetta RISPOSTE.json /dev/sdX   formatta la chiavetta (FAT) e ci copia le risposte
-  eduwisp-risposte controlla RISPOSTE.json          controlla il file senza scrivere nulla
+Funziona uguale su Linux, Windows e Mac: serve solo Python 3 (su Windows: py eduwisp-risposte.py …).
+
+  eduwisp-risposte.py crea RISPOSTE.json USCITA.iso    fa le domande (password comprese) e crea la ISO;
+                                                       se RISPOSTE.json c'è già, ne ripropone i valori
+  eduwisp-risposte.py iso RISPOSTE.json USCITA.iso     solo la ISO, da un file già pronto
+  eduwisp-risposte.py chiavetta RISPOSTE.json CARTELLA copia le risposte su una chiavetta già montata
+                                                       (E:\, /Volumes/…, /media/…) e prova a darle
+                                                       l'etichetta EDUWISPDATA
+  eduwisp-risposte.py controlla RISPOSTE.json          controlla il file senza scrivere nulla
+
+La ISO si carica sull'hypervisor (secondo lettore CD) oppure si scrive su una chiavetta con
+balenaEtcher, Rufus o dd: così però la chiavetta è in sola lettura. Una chiavetta preparata con
+«chiavetta» resta scrivibile e riceve anche le copie cifrate delle credenziali.
 
 Le password non stanno mai nel file. Se nel file c'è "root_password": "chiedi", lo strumento chiede
 la password di root da terminale (senza mostrarla) e scrive solo le impronte: crypt per root,
@@ -24,11 +32,15 @@ import getpass
 import hashlib
 import json
 import os
+import platform
 import secrets
-import shutil
 import subprocess
 import sys
-import tempfile
+
+QUI = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, QUI)
+import iso9660  # noqa: E402
+import sha512crypt  # noqa: E402
 
 ETICHETTA = "EDUWISPDATA"
 NOME = "eduwisp.json"
@@ -50,9 +62,8 @@ def impronta_django(password, sale=None, iterazioni=1_000_000):
 
 
 def impronta_root(password):
-    """crypt SHA-512 con openssl: c'è ovunque, anche dove manca mkpasswd."""
-    return subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=password + "\n", capture_output=True,
-                          text=True, check=True).stdout.strip()
+    """crypt SHA-512 ($6$), calcolata in Python: niente openssl, va bene anche su Windows e Mac."""
+    return sha512crypt.impronta(password)
 
 
 def chiedi_password(nome="root"):
@@ -102,8 +113,7 @@ def prepara(dati):
 
 
 def moduli():
-    qui = os.path.dirname(os.path.realpath(__file__))
-    sys.path.insert(0, os.path.join(os.path.dirname(qui), "eduwisp-installer"))
+    sys.path.insert(0, os.path.join(os.path.dirname(QUI), "eduwisp-installer"))
     sys.path.insert(0, "/opt/installer")
     import answers
     import automatica
@@ -134,52 +144,57 @@ def controlla(dati):
                 sys.exit(f"Macchina «{nome}»: {errore}")
             insiemi.append((nome, unite))
     for nome, d in insiemi:
-        r, errore = answers.automatiche(d, ["/dev/disco-di-prova"])
+        r, errore = answers.automatiche(d, ["/dev/disco-automatico"])
         if errore:
             sys.exit((f"Macchina «{nome}»: " if nome else "") + errore)
         if nome:
             print(f"=== {nome}")
-        print(answers.riassunto(r) + "\n")
+        testo = answers.riassunto(r).replace("/dev/disco-automatico", "l'unico disco adatto della macchina")
+        print(testo + "\n")
 
 
-def cartella(dati):
-    d = tempfile.mkdtemp(prefix="eduwisp-risposte-")
-    with open(os.path.join(d, NOME), "w", encoding="utf-8") as f:
-        json.dump(dati, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-    return d
+def testo_risposte(dati):
+    return (json.dumps(dati, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
 
 
 def iso(dati, uscita):
-    d = cartella(dati)
-    try:
-        subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-V", ETICHETTA, "-J", "-r", "-o", uscita, d], check=True)
-    finally:
-        shutil.rmtree(d)
-    print(f"Pronta: {uscita} (etichetta {ETICHETTA}). Collegala alla VM come secondo lettore CD.")
+    with open(uscita, "wb") as f:
+        f.write(iso9660.crea(ETICHETTA, {NOME: testo_risposte(dati)}))
+    print(f"Pronta: {uscita} (etichetta {ETICHETTA}). Caricala sull'hypervisor come secondo lettore CD, "
+          "oppure scrivila su una chiavetta.")
 
 
-def chiavetta(dati, dev):
-    """Formatta la chiavetta (FAT, etichetta EDUWISPDATA) e ci copia le risposte. Resta scrivibile:
-    l'installatore ci salva la copia cifrata delle credenziali di ogni macchina."""
-    uscita = subprocess.run(["lsblk", "-dnro", "TYPE,RM,TRAN", dev], capture_output=True, text=True, check=True).stdout.split()
-    if not uscita or uscita[0] != "disk" or (uscita[1] != "1" and "usb" not in uscita[2:]):
-        sys.exit(f"{dev} non sembra una chiavetta USB: non la tocco.")
-    conferma = input(f"Tutto il contenuto di {dev} verrà cancellato. Scrivi «cancella» per continuare: ")
-    if conferma.strip() != "cancella":
-        sys.exit("Annullato.")
-    subprocess.run(["wipefs", "-aq", dev], check=True)
-    subprocess.run(["mkfs.vfat", "-I", "-n", ETICHETTA, dev], check=True, stdout=subprocess.DEVNULL)
-    punto = tempfile.mkdtemp(prefix="eduwisp-chiavetta-")
-    d = cartella(dati)
+def etichetta_chiavetta(cartella):
+    """Prova a dare l'etichetta EDUWISPDATA alla chiavetta montata in «cartella»; False se non riesce."""
+    sistema = platform.system()
     try:
-        subprocess.run(["mount", dev, punto], check=True)
-        shutil.copy(os.path.join(d, NOME), os.path.join(punto, NOME))
-        subprocess.run(["umount", punto], check=True)
-    finally:
-        shutil.rmtree(d)
-        os.rmdir(punto)
-    print(f"Pronta: {dev} (etichetta {ETICHETTA}, scrivibile).")
+        if sistema == "Windows":
+            unita = os.path.splitdrive(os.path.abspath(cartella))[0]
+            comando = ["label", unita, ETICHETTA]
+            return subprocess.run(comando, capture_output=True, shell=True).returncode == 0
+        if sistema == "Darwin":
+            return subprocess.run(["diskutil", "rename", cartella, ETICHETTA], capture_output=True).returncode == 0
+        dev = subprocess.run(["findmnt", "-no", "SOURCE", "--target", cartella], capture_output=True, text=True).stdout.strip()
+        tipo = subprocess.run(["lsblk", "-no", "FSTYPE", dev], capture_output=True, text=True).stdout.strip()
+        comando = {"vfat": ["fatlabel", dev, ETICHETTA], "exfat": ["exfatlabel", dev, ETICHETTA]}.get(tipo)
+        if comando and os.geteuid() != 0:
+            comando = ["sudo", *comando]
+        return bool(comando) and subprocess.run(comando, capture_output=True).returncode == 0
+    except OSError:
+        return False
+
+
+def chiavetta(dati, cartella):
+    """Copia le risposte su una chiavetta già montata (FAT o exFAT, come escono dal negozio)."""
+    if not os.path.isdir(cartella):
+        sys.exit(f"{cartella} non è una cartella: indica dove è montata la chiavetta (E:\\, /Volumes/…, /media/…).")
+    with open(os.path.join(cartella, NOME), "wb") as f:
+        f.write(testo_risposte(dati))
+    if etichetta_chiavetta(cartella):
+        print(f"Pronta: risposte copiate in {cartella}, etichetta {ETICHETTA}.")
+    else:
+        print(f"Risposte copiate in {cartella}. Ora rinomina la chiavetta in {ETICHETTA}: su Windows tasto destro "
+              "→ Rinomina; sul Mac nel Finder; su Linux: fatlabel /dev/sdX1 " + ETICHETTA + ".")
 
 
 # --- domande (crea) -------------------------------------------------------------------------
@@ -314,9 +329,8 @@ def crea(percorso, uscita):
     finale = {"eduwisp": 1, "comune": comune, "macchine": macchine}
     print()
     controlla(finale)
-    with open(percorso, "w", encoding="utf-8") as f:
-        json.dump(finale, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    with open(percorso, "wb") as f:
+        f.write(testo_risposte(finale))
     iso(finale, uscita)
     print(f"Risposte salvate in {percorso} (senza password: solo le impronte).")
 
