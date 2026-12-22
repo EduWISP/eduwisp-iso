@@ -2,6 +2,10 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.1.7 — 2026-12-22
+
+- Ruolo `ansible-eduwisp` aggiornato (`0285335`): i server Scuola e Famiglia installano la **piattaforma 1.0.0** (prima `1.0.0-beta.1`), che contiene la **registrazione dei genitori** dal sito (ADR-0038). Resta spenta finché non la si attiva con `eduwisp_family_signup`. Proxy e backup invariati. / *Role updated: Scuola and Famiglia servers install platform 1.0.0, which includes parent self-registration (ADR-0038, off by default). Proxy and backup unchanged.*
+
 ## v1.1.6 — 2026-12-22
 
 - Installer, pagina Rete: i due campi **IPv6 affiancati**. Uno sotto l'altro, su uno schermo 1280×800 (la console di Proxmox) il «Gateway IPv6» restava fuori dalla finestra finché non ci si arrivava col Tab. Emerso reinstallando il proxy da ISO v1.1.5. / *Installer, Network page: the two IPv6 fields side by side; the IPv6 gateway was off-screen at 1280×800.*
