@@ -234,6 +234,10 @@ def proxy_siti(r):
     for s in siti:
         if not s.get("name") or _ip(s.get("address", "")) is None or not s.get("domains"):
             return "Proxy: ogni sito vuole nome, indirizzo IP e almeno un dominio."
+        # Stessa regola del ruolo del proxy (eduwisp-proxy-gen.py): niente trattini nei nomi.
+        if not re.fullmatch(r"[a-z0-9][a-z0-9_]{0,62}", str(s["name"])):
+            return (f"Proxy: il nome del sito «{s['name']}» può avere solo lettere minuscole, numeri e _ "
+                    "(per esempio demo_scuola).")
         if not 1 <= int(s.get("port", 8443)) <= 65535:
             return "Proxy: la porta di un sito non è valida."
         if any(_riservato(d) for d in s["domains"]):
