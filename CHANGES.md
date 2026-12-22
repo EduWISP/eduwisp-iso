@@ -2,6 +2,10 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.2.3 — 2026-12-22
+
+- Ruolo `ansible-eduwisp` aggiornato (`d18bd85`): piattaforma **1.0.2** con i filtri web per età (ADR-0042). Le installazioni con il controllo familiare scaricano le liste UT1 al primo avvio (serve internet; senza, il primo avvio non si ferma) e poi ogni settimana. / *Role updated: platform 1.0.2 with age-based web filters; UT1 lists downloaded at first boot and weekly.*
+
 ## v1.2.2 — 2026-12-22
 
 - Ruolo `ansible-eduwisp` aggiornato (`e44eeba`): la chiave di deposito dei certificati (ADR-0030) era scritta in `authorized_keys` con le barre nelle virgolette e SSH la scartava, quindi il certificato non arrivava dopo l'installazione. / *Role updated: the certificate deploy key is no longer ignored by SSH.*
