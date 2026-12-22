@@ -220,9 +220,15 @@ class Installatore(Gtk.Window):
                                         "pubblico (WAN).", "spiega"))
         self.campo(self.box_rete_wan, "ip_wan", "Indirizzo IP pubblico (WAN) con la maschera",
                    aiuto="Per esempio 203.0.113.10/29")
-        self.campo(b, "ip6", "Indirizzo IPv6 con il prefisso (facoltativo)",
-                   aiuto="Per esempio 2001:db8::29/64. Serve se il DNS pubblica anche un indirizzo IPv6")
-        self.campo(b, "gateway6", "Gateway IPv6 (facoltativo)", aiuto="Per esempio fe80::1")
+        # I due campi IPv6 affiancati: uno sotto l'altro, a 1280x800 il secondo finiva fuori dallo schermo.
+        riga6 = Gtk.Box(spacing=16, homogeneous=True)
+        b.pack_start(riga6, False, False, 0)
+        sinistra, destra = (Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10) for _ in range(2))
+        riga6.add(sinistra)
+        riga6.add(destra)
+        self.campo(sinistra, "ip6", "Indirizzo IPv6 con il prefisso (facoltativo)", aiuto="Per esempio 2001:db8::29/64")
+        self.campo(destra, "gateway6", "Gateway IPv6 (facoltativo)", aiuto="Per esempio fe80::1")
+        b.pack_start(etichetta("L'IPv6 serve se il DNS pubblica anche un indirizzo IPv6 (record AAAA).", "spiega"), False, False, 0)
 
     def _box(self, parent):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -268,9 +274,12 @@ class Installatore(Gtk.Window):
         self.box_proxy.add(etichetta("Siti pubblicati dal proxy, uno per riga:  nome  indirizzo  porta  domini"))
         # Vuoto di proposito: un esempio già scritto finirebbe installato se non lo si cambia.
         self.box_proxy.add(etichetta("Per esempio:  scuola  10.0.0.19  8443  scuola.example.org"))
-        self.proxy_siti = Gtk.TextView(monospace=True)
+        # Alto qualche riga e con la barra di scorrimento; Tab passa al campo successivo invece di scrivere un tab.
+        self.proxy_siti = Gtk.TextView(monospace=True, accepts_tab=False)
+        rotella = Gtk.ScrolledWindow(min_content_height=130, hexpand=True)
+        rotella.add(self.proxy_siti)
         cornice = Gtk.Frame()
-        cornice.add(self.proxy_siti)
+        cornice.add(rotella)
         self.box_proxy.add(cornice)
         # Backup: gli archivi stanno sul disco principale (cifrato); nessun disco dedicato.
         self.box_backup = self._box(b)
