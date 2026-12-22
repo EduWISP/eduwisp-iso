@@ -2,6 +2,14 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.2.0 — 2026-12-22
+
+- **Installazione automatica** (ADR-0041). Il primo passo dell'installatore è cercare una chiavetta delle risposte: un volume `EDUWISPAUTO` o `CIDATA` con `eduwisp.json`, cioè una chiavetta USB o una piccola ISO nel secondo lettore della VM. Se le risposte sono valide mostra il riepilogo per 30 secondi, con Esc per annullare, poi installa e riavvia da solo. Se non sono valide si apre l'installatore guidato, con l'errore e i campi già compilati. / *Unattended install (ADR-0041): the installer first looks for an answers volume (USB stick or small ISO); valid answers install with no questions after a 30-second summary.*
+- Le risposte non contengono password in chiaro: solo impronte, oppure password generate. Contengono le chiavi SSH, quindi si entra subito con la chiave, senza il primo accesso con password. Codice dei dati e password generate sono cifrati con `age` per quelle chiavi in `/root/EDUWISP-CREDENZIALI.age`. / *No cleartext passwords in the answers; key-only SSH from the start; data code encrypted with age for the SSH keys.*
+- Nuovo strumento `risposte/eduwisp-risposte` per preparare la chiavetta o la ISO delle risposte, con tre esempi. / *New `eduwisp-risposte` tool and examples.*
+- La chiavetta delle risposte non compare mai tra i dischi da cancellare. / *The answers stick is never offered as a target disk.*
+- Ruoli invariati rispetto alla v1.1.8. / *Roles unchanged from v1.1.8.*
+
 ## v1.1.8 — 2026-12-22
 
 - Ruolo `ansible-eduwisp` aggiornato (`6665846`): i server installano la **piattaforma 1.0.1**, con il **blocco dell'account dopo 5 password sbagliate** (ADR-0040): l'account si sblocca scegliendo una nuova password dal link ricevuto per email, e i telefoni già collegati continuano a funzionare finché la password non cambia. Si accende da solo dove c'è il controllo familiare e la posta in uscita è configurata. / *Role updated: platform 1.0.1, with account lock after 5 wrong passwords (ADR-0040), unlocked from an emailed link; on where family control and outgoing mail are configured.*

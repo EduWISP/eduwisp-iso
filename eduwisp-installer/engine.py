@@ -15,6 +15,7 @@ import re
 import secrets
 import subprocess
 import sys
+import tempfile
 import time
 
 import answers as checks
@@ -312,8 +313,19 @@ def servizi(r, codice, sblocco, serv):
         scrivi(f"/etc/systemd/system/{s}.service.d/10-eduwisp-data.conf",
                "[Unit]\nAfter=eduwisp-data.service\nConditionPathIsMountPoint=/srv/dati\n")
     dentro("systemctl", "enable", "eduwisp-data.service", "eduwisp-first-boot.service")
-    # Pannello di gestione (ADR-0033): utente admin con la password di root scelta in installazione.
-    dentro("/usr/local/sbin/eduwisp-management", "utente", "iniziale", "admin", ingresso=r["root"] + "\n")
+    # Pannello di gestione (ADR-0033): utente admin con la password di root scelta in installazione
+    # (dall'installazione automatica ne arriva solo l'impronta, ADR-0041).
+    if r.get("pannello_hash"):
+        dentro("/usr/local/sbin/eduwisp-management", "utente", "iniziale-impronta", "admin",
+               ingresso=r["pannello_hash"] + "\n")
+    else:
+        dentro("/usr/local/sbin/eduwisp-management", "utente", "iniziale", "admin", ingresso=r["root"] + "\n")
+    chiavi = r.get("chiavi_ssh") or []
+    if chiavi:
+        # Installazione automatica: si entra subito con la chiave, senza il primo accesso con password.
+        os.makedirs(T + "/root/.ssh", mode=0o700, exist_ok=True)
+        os.chmod(T + "/root/.ssh", 0o700)
+        scrivi("/root/.ssh/authorized_keys", "".join(f"{c}\n" for c in chiavi), 0o600)
     # La password di root è quella scelta dall'amministratore: niente cambio forzato al primo accesso.
     scrivi("/var/lib/eduwisp-install/password-cambiata", "", 0o600)
     base = "/var/lib/eduwisp-install/risposte"
@@ -321,6 +333,8 @@ def servizi(r, codice, sblocco, serv):
     # Risposte sempre presenti; i campi per-componente solo se c'è quel componente.
     for k in ("componenti", "sito", "esposizione", "proxy", "amministrazione", "porta", "apertura", "tang", "email", "utente", "password"):
         scrivi(f"{base}/{k}", str(r.get(k, "")), 0o600)
+    if r.get("automatica"):
+        scrivi(f"{base}/automatica", "sì", 0o600)
     for k in ("sito_scuola", "sito_famiglia", "demo", "tls_metodo", "tls_cert", "tls_key",
               "acme_email", "dns_provider", "dns_credenziali"):
         if r.get(k):
@@ -330,14 +344,53 @@ def servizi(r, codice, sblocco, serv):
             # Liste: il configure.sh le rilegge come JSON.
             scrivi(f"{base}/{k}", r[k] if isinstance(r[k], str) else json.dumps(r[k]), 0o600)
     scrivi(f"{base}/sblocco", sblocco, 0o600)
-    scrivi("/var/lib/eduwisp-install/EDUWISP-CREDENZIALI.txt",
-           "EduWISP — credenziali di questo server\n"
-           "Copiale FUORI dal server e conservale al sicuro; poi puoi cancellare il file:\n"
-           "  shred -u /root/EDUWISP-CREDENZIALI.txt\n\n"
-           f"[Dati cifrati] codice di recupero (se l'apertura automatica non funziona):\n  {codice}\n\n"
-           "[Root] la password è quella scelta durante l'installazione.\n\n"
-           "[Dove accedere]\n" + "\n".join(checks.accessi(r)) + "\n", 0o600)
+    testo = credenziali(r, codice)
+    scrivi("/var/lib/eduwisp-install/EDUWISP-CREDENZIALI.txt", testo, 0o600)
     os.symlink("/var/lib/eduwisp-install/EDUWISP-CREDENZIALI.txt", T + "/root/EDUWISP-CREDENZIALI.txt")
+    return cifra_per_chiavi(testo, chiavi)
+
+
+def credenziali(r, codice):
+    if r.get("root_hash") or not r.get("automatica"):
+        root = "[Root] la password è quella scelta durante l'installazione.\n\n"
+    else:
+        root = f"[Root] password generata dall'installazione automatica:\n  {r['root']}\n\n"
+    return ("EduWISP — credenziali di questo server\n"
+            "Copiale FUORI dal server e conservale al sicuro; poi puoi cancellare il file:\n"
+            "  shred -u /root/EDUWISP-CREDENZIALI.txt\n\n"
+            f"[Dati cifrati] codice di recupero (se l'apertura automatica non funziona):\n  {codice}\n\n"
+            + root + "[Dove accedere]\n" + "\n".join(checks.accessi(r)) + "\n")
+
+
+AGE = "/root/EDUWISP-CREDENZIALI.age"
+
+
+def chiavi_per_age(chiavi):
+    """age cifra solo per chiavi SSH ed25519 e RSA."""
+    return [c for c in chiavi if c.split()[0] in ("ssh-ed25519", "ssh-rsa")]
+
+
+def cifra_per_chiavi(testo, chiavi):
+    """Copia delle credenziali sul sistema in chiaro, cifrata per le chiavi SSH delle risposte
+    (ADR-0041): leggibile anche se la parte cifrata non si apre, ma solo da chi ha una delle
+    chiavi private. Restituisce True se la copia c'è."""
+    destinatari = chiavi_per_age(chiavi)
+    if not destinatari:
+        return False
+    fd, elenco = tempfile.mkstemp(prefix="eduwisp-age-")
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write("".join(f"{c}\n" for c in destinatari))
+        cifrato = subprocess.run(["age", "--armor", "-R", elenco], input=testo.encode(),
+                                 capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return False
+    finally:
+        os.unlink(elenco)
+    fd = os.open(T + AGE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as f:
+        f.write(cifrato)
+    return True
 
 
 def chiudi_disco():
@@ -383,16 +436,19 @@ def installa():
         apertura = sblocco(r, p, codice)
         di(75, "Avvio del sistema")
         avvio_del_sistema(r["disco"])
-        dentro("chpasswd", ingresso=f"root:{r['root']}\n")
+        if r.get("root_hash"):
+            dentro("chpasswd", "-e", ingresso=f"root:{r['root_hash']}\n")
+        else:
+            dentro("chpasswd", ingresso=f"root:{r['root']}\n")
         di(92, "Ultimi passi")
-        servizi(r, codice, apertura, serv)
+        cifrate = servizi(r, codice, apertura, serv)
         esegui("sync")
         chiudi_disco()
     except (subprocess.CalledProcessError, OSError, RuntimeError) as e:
         passo = " ".join(e.cmd[:3]) if isinstance(e, subprocess.CalledProcessError) else str(e)
         di(0, f"errore in: {passo}")
         return 1
-    di(100, "Installazione completata", codice=codice, sblocco=apertura)
+    di(100, "Installazione completata", codice=codice, sblocco=apertura, cifrate=cifrate)
     return 0
 
 

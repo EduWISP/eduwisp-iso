@@ -54,6 +54,24 @@ Poi SSH accetta solo la chiave. Tempo scaduto? Dalla console, come root: `eduwis
 
 🇬🇧 *Within 24 hours, from the admin network, log in with the root password chosen in the installer. A mandatory script makes you change it, add and test your SSH key, then turns password login off. There is no shared default password.*
 
+## Installazione automatica / Unattended install
+
+La prima cosa che fa l'installatore è cercare una **chiavetta delle risposte**: un volume con etichetta `EDUWISPAUTO` (o `CIDATA`) con dentro `eduwisp.json` ([ADR-0041](https://github.com/EduWISP/docs/blob/main/docs/decisioni/0041-installazione-automatica.md)). Se lo trova ed è valido, mostra il riepilogo per 30 secondi (**Esc** per annullare e proseguire a mano) e installa senza domande. Se il file non va bene, si apre l'installatore di sempre con l'errore e i campi già compilati.
+
+- **Macchina fisica:** una chiavetta USB preparata con `risposte/eduwisp-risposte chiavetta RISPOSTE.json /dev/sdX`.
+- **VM (Proxmox o altro):** una piccola ISO, `risposte/eduwisp-risposte iso RISPOSTE.json risposte.iso`, nel secondo lettore CD.
+
+Il file ha gli stessi campi delle pagine dell'installatore (vedi gli esempi in [`risposte/`](risposte)), più due obbligatori: `"cancella_disco": true` e `chiavi_ssh`, le tue chiavi pubbliche. **Non contiene mai password in chiaro:**
+
+- con `"root_password": "chiedi"`, `eduwisp-risposte` chiede la password di root senza mostrarla e scrive solo le impronte (root e pannello di gestione);
+- senza, la password di root la genera l'installatore, come sempre quella dell'amministratore EduWISP.
+
+Si entra subito con la chiave (`ssh -p PORTA root@IP`), senza la procedura del primo accesso. Codice dei dati e password generate sono in `/root/EDUWISP-CREDENZIALI.txt` dentro la parte cifrata e, cifrati per le tue chiavi SSH ed25519 o RSA, in `/root/EDUWISP-CREDENZIALI.age`: `age -d -i ~/.ssh/CHIAVE EDUWISP-CREDENZIALI.age`. Se nessuna chiave va bene per `age`, alla fine il codice compare a schermo come nell'installazione guidata.
+
+Nell'esempio del proxy i domini `example.org` vanno sostituiti: il controllo rifiuta di pubblicare domini d'esempio.
+
+🇬🇧 *The installer first looks for an answers volume labelled `EDUWISPAUTO` (or `CIDATA`) holding `eduwisp.json`: a USB stick, or a small ISO in a VM's second CD drive, both made with `risposte/eduwisp-risposte`. It shows the summary for 30 seconds (Esc to cancel), then installs unattended. The file never holds cleartext passwords (only hashes, or generated ones); you log in with your SSH key, and the data code is encrypted for your SSH keys in `/root/EDUWISP-CREDENZIALI.age`.*
+
 ## Costruire / Build
 
 ```bash

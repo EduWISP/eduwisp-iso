@@ -1,0 +1,19 @@
+{
+  "eduwisp": 1,
+  "cancella_disco": true,
+  "componenti": "proxy",
+  "disco": "auto",
+  "ip": "192.168.1.30/24",
+  "gateway": "192.168.1.1",
+  "ip_wan": "203.0.113.10/29",
+  "sito": "proxy.example.org",
+  "amministrazione": "192.168.1.0/24",
+  "porta": "2400",
+  "apertura": "tpm",
+  "email": "admin@example.org",
+  "rp_sites": [
+    {"name": "scuola", "address": "192.168.1.27", "port": 8443, "domains": ["scuola.example.org"]},
+    {"name": "famiglia", "address": "192.168.1.27", "port": 8443, "domains": ["famiglia.example.org"]}
+  ],
+  "chiavi_ssh": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEsempioEsempioEsempioEsempioEsempio0000 admin@example"]
+}

@@ -8,6 +8,7 @@ Solo dalla rete di gestione, password più codice TOTP, nessun terminale, nessun
   eduwisp-management certificato                 crea il certificato del pannello se manca e ne stampa l'impronta
   eduwisp-management utente aggiungi NOME        crea un utente (password e app di autenticazione)
   eduwisp-management utente iniziale NOME        utente da completare al primo accesso (password da stdin)
+  eduwisp-management utente iniziale-impronta NOME  come sopra, con l'impronta scrypt$… da stdin (ADR-0041)
   eduwisp-management utente elimina NOME
   eduwisp-management utente elenco
 Usa solo la libreria standard di Python: meno codice di terzi da verificare.
@@ -1134,6 +1135,21 @@ def iniziale(nome):
     salva_utenti(utenti)
 
 
+IMPRONTA = re.compile(r"scrypt\$[0-9]+\$[0-9]+\$[0-9]+\$[A-Za-z0-9+/=]{16,64}\$[A-Za-z0-9+/=]{40,64}")
+
+
+def iniziale_impronta(nome):
+    """Dall'installazione automatica: arriva solo l'impronta (scrypt), mai la password."""
+    if not nome_valido(nome):
+        sys.exit("Nome non valido.")
+    impronta = sys.stdin.readline().strip()
+    if not IMPRONTA.fullmatch(impronta):
+        sys.exit("Impronta non valida.")
+    utenti = carica_json(UTENTI, {})
+    utenti[nome] = {"password": impronta, "totp": "", "creato": time.strftime("%Y-%m-%d %H:%M")}
+    salva_utenti(utenti)
+
+
 def elimina(nome):
     utenti = carica_json(UTENTI, {})
     if utenti.pop(nome, None) is None:
@@ -1172,6 +1188,8 @@ def main(args):
         return aggiungi(args[2])
     if args[:2] == ["utente", "iniziale"] and len(args) == 3:
         return iniziale(args[2])
+    if args[:2] == ["utente", "iniziale-impronta"] and len(args) == 3:
+        return iniziale_impronta(args[2])
     if args[:2] == ["utente", "elimina"] and len(args) == 3:
         return elimina(args[2])
     if args[:2] == ["utente", "elenco"]:

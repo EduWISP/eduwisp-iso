@@ -50,7 +50,7 @@ mkdir "$L/installer"
 cp "$QUI"/eduwisp-installer/{interface.py,engine.py,answers.py,eduwisp-mark.svg} "$L/installer/"
 cp "$QUI"/eduwisp-installer/{eduwisp-installer.service,start.sh} "$L/installer/"
 mmdebstrap --variant=important --components=main,non-free-firmware \
-  --include="$COMUNI,clevis,clevis-luks,clevis-tpm2,tpm2-tools,live-boot,live-boot-initramfs-tools,gdisk,parted,dosfstools,e2fsprogs,squashfs-tools,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xserver-xorg-video-vesa,xinit,x11-xserver-utils,x11-xkb-utils,openbox,python3-gi,gir1.2-gtk-3.0,librsvg2-common,fonts-dejavu-core,adwaita-icon-theme" \
+  --include="$COMUNI,age,clevis,clevis-luks,clevis-tpm2,tpm2-tools,live-boot,live-boot-initramfs-tools,gdisk,parted,dosfstools,e2fsprogs,squashfs-tools,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xserver-xorg-video-vesa,xinit,x11-xserver-utils,x11-xkb-utils,openbox,python3-gi,gir1.2-gtk-3.0,librsvg2-common,fonts-dejavu-core,adwaita-icon-theme" \
   --customize-hook="copy-in '$L/installer' /opt" \
   --customize-hook='chown -R 0:0 "$1/opt/installer"' \
   --customize-hook='echo "it_IT.UTF-8 UTF-8" > "$1/etc/locale.gen"; chroot "$1" locale-gen; echo LANG=it_IT.UTF-8 > "$1/etc/default/locale"; echo eduwisp-installer > "$1/etc/hostname"; mv "$1/opt/installer/eduwisp-installer.service" "$1/etc/systemd/system/"; chmod 0755 "$1"/opt/installer/*.py "$1/opt/installer/start.sh"; chroot "$1" systemctl enable eduwisp-installer.service; chroot "$1" systemctl mask getty@tty1.service; chroot "$1" passwd -l root' \

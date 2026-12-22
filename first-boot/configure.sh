@@ -189,8 +189,14 @@ if ANSIBLE_ROLES_PATH=$BASE ANSIBLE_NOCOLOR=1 ANSIBLE_PIPELINING=1 ansible-playb
   install -m 0755 "$BASE/first-boot/eduwisp-start-config" /usr/local/sbin/eduwisp-start-config
   install -m 0644 "$BASE"/first-boot/eduwisp-first-login.{service,timer} /etc/systemd/system/
   systemctl daemon-reload
-  systemctl enable eduwisp-first-login.service
-  eduwisp-start-config riapri
+  # Installazione automatica (ADR-0041): le chiavi SSH sono già al loro posto, niente accesso
+  # con password da aprire.
+  AUTOMATICA=""
+  [ -f "$R/automatica" ] && [ -s /root/.ssh/authorized_keys ] && AUTOMATICA=1
+  if [ -z "$AUTOMATICA" ]; then
+    systemctl enable eduwisp-first-login.service
+    eduwisp-start-config riapri
+  fi
   # Pannello web di gestione (ADR-0033): stesse reti di SSH, certificato proprio.
   python3 -c 'import json, sys; print(json.dumps({"porta": 9443, "reti": [sys.argv[1]], "nome": sys.argv[2], "sito": sys.argv[2]}))' \
     "$AMMINISTRAZIONE" "$SITO" > /etc/eduwisp-management/conf.json
@@ -201,12 +207,21 @@ if ANSIBLE_ROLES_PATH=$BASE ANSIBLE_NOCOLOR=1 ANSIBLE_PIPELINING=1 ansible-playb
   IMPRONTA=$(ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | awk '{print $2}')
   # Istruzioni del primo accesso: le toglie eduwisp-start-config quando è concluso.
   mkdir -p /etc/issue.d
-  cat > /etc/issue.d/eduwisp-first-login.issue <<F
+  if [ -n "$AUTOMATICA" ]; then
+    cat > /etc/issue.d/eduwisp-accesso.issue <<F
+Accesso con la chiave SSH delle risposte:  ssh -p $PORTA root@$IP
+Impronta del server (ED25519): $IMPRONTA
+Credenziali cifrate per le tue chiavi: /root/EDUWISP-CREDENZIALI.age (age -d -i chiave_privata)
+
+F
+  else
+    cat > /etc/issue.d/eduwisp-first-login.issue <<F
 PRIMO ACCESSO entro 24 ore, dalla rete di amministrazione:  ssh -p $PORTA root@$IP
 Impronta del server (ED25519): $IMPRONTA
 Scaduto? Entra qui come root e scrivi: eduwisp-start-config riapri
 
 F
+  fi
   # Righe di identità dei server applicativi (indirizzo web).
   WEB=""
   [ -n "$SITO_SCUOLA" ] && WEB="$WEB   Scuola:   https://$SITO_SCUOLA\n"

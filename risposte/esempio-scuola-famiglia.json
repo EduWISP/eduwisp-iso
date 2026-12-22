@@ -1,0 +1,21 @@
+{
+  "eduwisp": 1,
+  "cancella_disco": true,
+  "componenti": "school family",
+  "disco": "auto",
+  "ip": "192.168.1.27/24",
+  "gateway": "192.168.1.1",
+  "ip6": "2001:db8::27/64",
+  "gateway6": "fe80::1",
+  "sito": "eduwisp.example.org",
+  "sito_scuola": "scuola.example.org",
+  "sito_famiglia": "famiglia.example.org",
+  "demo": true,
+  "esposizione": "proxy",
+  "proxy": "192.168.1.30",
+  "amministrazione": "192.168.1.0/24",
+  "porta": "2400",
+  "apertura": "tpm",
+  "email": "admin@example.org",
+  "chiavi_ssh": ["ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEsempioEsempioEsempioEsempioEsempio0000 admin@example"]
+}

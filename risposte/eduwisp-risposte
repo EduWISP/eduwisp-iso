@@ -1,0 +1,139 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2026 Michele Salerno e i contributori di EduWISP
+"""Prepara la chiavetta delle risposte per l'installazione automatica (ADR-0041).
+
+  eduwisp-risposte iso RISPOSTE.json USCITA.iso    piccola ISO da collegare alla VM (secondo lettore)
+  eduwisp-risposte chiavetta RISPOSTE.json /dev/sdX   formatta la chiavetta (FAT) e ci copia le risposte
+  eduwisp-risposte controlla RISPOSTE.json          controlla il file senza scrivere nulla
+
+Le password non stanno mai nel file. Se nel file c'è "root_password": "chiedi", lo strumento chiede
+la password di root da terminale (senza mostrarla) e scrive solo le impronte: crypt per root,
+scrypt per il pannello di gestione. Senza, le password le genera l'installatore e finiscono,
+cifrate per le chiavi SSH del file, in /root/EDUWISP-CREDENZIALI.age.
+"""
+
+import base64
+import getpass
+import hashlib
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ETICHETTA = "EDUWISPAUTO"
+NOME = "eduwisp.json"
+
+
+def impronta_pannello(password, sale=None, n=2 ** 15, r=8, p=1):
+    """Stessa impronta del pannello di gestione (management/eduwisp_management.py)."""
+    sale = sale or secrets.token_bytes(16)
+    h = hashlib.scrypt(password.encode(), salt=sale, n=n, r=r, p=p, maxmem=64 * 1024 * 1024, dklen=32)
+    return f"scrypt${n}${r}${p}${base64.b64encode(sale).decode()}${base64.b64encode(h).decode()}"
+
+
+def impronta_root(password):
+    """crypt SHA-512 con openssl: c'è ovunque, anche dove manca mkpasswd."""
+    return subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=password + "\n", capture_output=True,
+                          text=True, check=True).stdout.strip()
+
+
+def chiedi_password():
+    while True:
+        a = getpass.getpass("Password di root (almeno 12 caratteri, non si vede): ")
+        b = getpass.getpass("Ripetila: ")
+        if len(a) < 12:
+            print("Troppo corta.")
+        elif a != b:
+            print("Le due password sono diverse.")
+        else:
+            return a
+
+
+def carica(percorso):
+    with open(percorso, encoding="utf-8") as f:
+        dati = json.load(f)
+    if not isinstance(dati, dict):
+        sys.exit("Il file deve contenere un oggetto JSON.")
+    for vietato in ("password", "password2", "root", "root2"):
+        if vietato in dati:
+            sys.exit(f"Il file contiene «{vietato}»: le password in chiaro non si mettono nel file.")
+    return dati
+
+
+def prepara(dati):
+    """Risposte finali: chiede la password se serve, poi controlla tutto con l'installatore."""
+    dati = dict(dati)
+    if dati.pop("root_password", None) == "chiedi":
+        password = chiedi_password()
+        dati["root_hash"] = impronta_root(password)
+        dati["pannello_hash"] = impronta_pannello(password)
+        del password
+    controlla(dati)
+    return dati
+
+
+def controlla(dati):
+    qui = os.path.dirname(os.path.realpath(__file__))
+    sys.path.insert(0, os.path.join(os.path.dirname(qui), "eduwisp-installer"))
+    sys.path.insert(0, "/opt/installer")
+    import answers
+    r, errore = answers.automatiche(dati, ["/dev/disco-di-prova"])
+    if errore:
+        sys.exit(errore)
+    print(answers.riassunto(r))
+
+
+def cartella(dati):
+    d = tempfile.mkdtemp(prefix="eduwisp-risposte-")
+    with open(os.path.join(d, NOME), "w", encoding="utf-8") as f:
+        json.dump(dati, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    return d
+
+
+def iso(dati, uscita):
+    d = cartella(dati)
+    try:
+        subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-V", ETICHETTA, "-J", "-r", "-o", uscita, d], check=True)
+    finally:
+        shutil.rmtree(d)
+    print(f"Pronta: {uscita} (etichetta {ETICHETTA}). Collegala alla VM come secondo lettore CD.")
+
+
+def chiavetta(dati, dev):
+    uscita = subprocess.run(["lsblk", "-dnro", "TYPE,RM,TRAN", dev], capture_output=True, text=True, check=True).stdout.split()
+    if not uscita or uscita[0] != "disk" or (uscita[1] != "1" and "usb" not in uscita[2:]):
+        sys.exit(f"{dev} non sembra una chiavetta USB: non la tocco.")
+    conferma = input(f"Tutto il contenuto di {dev} verrà cancellato. Scrivi «cancella» per continuare: ")
+    if conferma.strip() != "cancella":
+        sys.exit("Annullato.")
+    subprocess.run(["mkfs.vfat", "-I", "-n", ETICHETTA, dev], check=True)
+    punto = tempfile.mkdtemp(prefix="eduwisp-chiavetta-")
+    d = cartella(dati)
+    try:
+        subprocess.run(["mount", dev, punto], check=True)
+        shutil.copy(os.path.join(d, NOME), os.path.join(punto, NOME))
+        subprocess.run(["umount", punto], check=True)
+    finally:
+        shutil.rmtree(d)
+        os.rmdir(punto)
+    print(f"Pronta: {dev} (etichetta {ETICHETTA}).")
+
+
+def main(args):
+    if len(args) == 2 and args[0] == "controlla":
+        controlla(carica(args[1]))
+    elif len(args) == 3 and args[0] == "iso":
+        iso(prepara(carica(args[1])), args[2])
+    elif len(args) == 3 and args[0] == "chiavetta":
+        chiavetta(prepara(carica(args[1])), args[2])
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
