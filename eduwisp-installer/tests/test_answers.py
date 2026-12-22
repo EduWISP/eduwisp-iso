@@ -191,3 +191,10 @@ def test_accessi_scuola_e_famiglia():
     assert "https://demo-family.eduwisp.org" in testo
     assert "preside" in testo and "Segreta123!" in testo   # utente e password a video
     assert "9443" in testo
+
+
+def test_nome_del_sito_del_proxy_come_il_ruolo():
+    # Il ruolo del proxy rifiuta i trattini: l'installatore lo deve dire prima (v1.2.1, demo-school).
+    sito = {"address": "10.0.0.19", "port": 8443, "domains": ["scuola.eduwisp.org"]}
+    assert "nome del sito" in R.proxy_siti(dict(PROXY, rp_sites=json.dumps([dict(sito, name="demo-school")])))
+    assert R.proxy_siti(dict(PROXY, rp_sites=json.dumps([dict(sito, name="demo_school")]))) == ""
