@@ -331,8 +331,10 @@ def servizi(r, codice, sblocco, serv):
     base = "/var/lib/eduwisp-install/risposte"
     os.makedirs(T + base, mode=0o700, exist_ok=True)
     # Risposte sempre presenti; i campi per-componente solo se c'è quel componente.
-    for k in ("componenti", "sito", "esposizione", "proxy", "amministrazione", "porta", "apertura", "tang", "email", "utente", "password"):
+    for k in ("componenti", "sito", "esposizione", "proxy", "amministrazione", "porta", "apertura", "tang", "email", "utente"):
         scrivi(f"{base}/{k}", str(r.get(k, "")), 0o600)
+    # Dall'installazione automatica (ADR-0041) può arrivare l'impronta Django: il ruolo la accetta.
+    scrivi(f"{base}/password", str(r.get("password_hash") or r.get("password", "")), 0o600)
     if r.get("automatica"):
         scrivi(f"{base}/automatica", "sì", 0o600)
     for k in ("sito_scuola", "sito_famiglia", "demo", "tls_metodo", "tls_cert", "tls_key",

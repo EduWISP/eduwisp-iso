@@ -58,6 +58,7 @@ Poi SSH accetta solo la chiave. Tempo scaduto? Dalla console, come root: `eduwis
 
 La prima cosa che fa l'installatore è cercare una **chiavetta delle risposte**: un volume con etichetta `EDUWISPAUTO` (o `CIDATA`) con dentro `eduwisp.json` ([ADR-0041](https://github.com/EduWISP/docs/blob/main/docs/decisioni/0041-installazione-automatica.md)). Se lo trova ed è valido, mostra il riepilogo per 30 secondi (**Esc** per annullare e proseguire a mano) e installa senza domande. Se il file non va bene, si apre l'installatore di sempre con l'errore e i campi già compilati.
 
+- **Le domande:** `risposte/eduwisp-risposte crea eduwisp.json risposte.iso` chiede da terminale i valori comuni, le **password** (le stesse per tutte le macchine: non si vedono e nel file finiscono solo le impronte) e le macchine una per una. Alla fine crea la ISO. Se `eduwisp.json` c'è già, ripropone i suoi valori: basta Invio. Di solito c'è un solo amministratore, che usa sempre la stessa chiavetta.
 - **Macchina fisica:** una chiavetta USB preparata con `risposte/eduwisp-risposte chiavetta RISPOSTE.json /dev/sdX`.
 - **VM (Proxmox o altro):** una piccola ISO, `risposte/eduwisp-risposte iso RISPOSTE.json risposte.iso`, nel secondo lettore CD.
 

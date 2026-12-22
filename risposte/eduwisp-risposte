@@ -3,6 +3,8 @@
 # Copyright (C) 2026 Michele Salerno e i contributori di EduWISP
 """Prepara la chiavetta delle risposte per l'installazione automatica (ADR-0041).
 
+  eduwisp-risposte crea RISPOSTE.json USCITA.iso   fa le domande (password comprese) e crea la ISO;
+                                                   se RISPOSTE.json c'è già, ne ripropone i valori
   eduwisp-risposte iso RISPOSTE.json USCITA.iso    piccola ISO da collegare alla VM (secondo lettore)
   eduwisp-risposte chiavetta RISPOSTE.json /dev/sdX   formatta la chiavetta (FAT) e ci copia le risposte
   eduwisp-risposte controlla RISPOSTE.json          controlla il file senza scrivere nulla
@@ -38,15 +40,23 @@ def impronta_pannello(password, sale=None, n=2 ** 15, r=8, p=1):
     return f"scrypt${n}${r}${p}${base64.b64encode(sale).decode()}${base64.b64encode(h).decode()}"
 
 
+def impronta_django(password, sale=None, iterazioni=1_000_000):
+    """Impronta della password EduWISP nel formato di Django (pbkdf2_sha256), senza Django."""
+    sale = sale or "".join(secrets.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+                           for _ in range(22))
+    h = hashlib.pbkdf2_hmac("sha256", password.encode(), sale.encode(), iterazioni, dklen=32)
+    return f"pbkdf2_sha256${iterazioni}${sale}${base64.b64encode(h).decode()}"
+
+
 def impronta_root(password):
     """crypt SHA-512 con openssl: c'è ovunque, anche dove manca mkpasswd."""
     return subprocess.run(["openssl", "passwd", "-6", "-stdin"], input=password + "\n", capture_output=True,
                           text=True, check=True).stdout.strip()
 
 
-def chiedi_password():
+def chiedi_password(nome="root"):
     while True:
-        a = getpass.getpass("Password di root (almeno 12 caratteri, non si vede): ")
+        a = getpass.getpass(f"Password di {nome} (almeno 12 caratteri, non si vede): ")
         b = getpass.getpass("Ripetila: ")
         if len(a) < 12:
             print("Troppo corta.")
@@ -168,8 +178,149 @@ def chiavetta(dati, dev):
     print(f"Pronta: {dev} (etichetta {ETICHETTA}).")
 
 
+# --- domande (crea) -------------------------------------------------------------------------
+def domanda(testo, predefinito="", obbligatoria=True):
+    while True:
+        v = input(f"{testo}" + (f" [{predefinito}]" if predefinito else "") + ": ").strip()
+        v = v or str(predefinito)
+        if v or not obbligatoria:
+            return v
+        print("  Serve una risposta.")
+
+
+def si_no(testo, predefinito=False):
+    v = input(f"{testo} [{'S/n' if predefinito else 's/N'}]: ").strip().lower()
+    return predefinito if not v else v in ("s", "si", "sì", "y", "yes")
+
+
+def testo_lista(v):
+    return " ".join(v) if isinstance(v, list) else str(v or "")
+
+
+def chiavi_locali():
+    cartella = os.path.expanduser("~/.ssh")
+    trovate = []
+    for nome in sorted(os.listdir(cartella)) if os.path.isdir(cartella) else []:
+        if nome.endswith(".pub"):
+            with open(os.path.join(cartella, nome)) as f:
+                trovate.append(f.read().strip())
+    return trovate
+
+
+def domande_comuni(c):
+    print("\n== Valori comuni a tutte le macchine")
+    c["email"] = domanda("Email dell'amministratore", c.get("email", ""))
+    c["utente"] = domanda("Nome utente EduWISP", c.get("utente", "admin"))
+    c["gateway"] = domanda("Gateway", c.get("gateway", ""))
+    c["dns"] = domanda("Server DNS", c.get("dns", "9.9.9.9 1.1.1.1"))
+    c["amministrazione"] = domanda("Rete di amministrazione (solo da qui SSH e pannello)", c.get("amministrazione", ""))
+    c["porta"] = domanda("Porta SSH", c.get("porta", "22"))
+    c["apertura"] = domanda("Apertura dei dati cifrati: tpm, tang o mano", c.get("apertura", "tpm"))
+    if c["apertura"] == "tang":
+        c["tang"] = domanda("Indirizzo del servizio Tang", c.get("tang", ""))
+    chiavi = c.get("chiavi_ssh") or chiavi_locali()
+    print("Chiavi SSH pubbliche per entrare:")
+    for k in chiavi:
+        print("  " + " ".join(k.split()[::2]))
+    if not si_no("Usare queste chiavi?", bool(chiavi)):
+        chiavi = [x.strip() for x in domanda("Chiavi SSH (righe .pub separate da |)").split("|") if x.strip()]
+    c["chiavi_ssh"] = chiavi
+    c.setdefault("disco", "auto")
+    return c
+
+
+def domande_password(c):
+    print("\n== Password, le stesse per tutte le macchine (non si vedono e non finiscono nel file)")
+    if c.get("password_hash") and c.get("root_hash") and si_no("Tenere le password già scelte?", True):
+        return c
+    while True:
+        eduwisp = chiedi_password("EduWISP")
+        root = chiedi_password("root (anche per il pannello di gestione)")
+        if eduwisp != root:
+            break
+        print("Usa due password diverse per EduWISP e per root.")
+    c["password_hash"] = impronta_django(eduwisp)
+    c["root_hash"] = impronta_root(root)
+    c["pannello_hash"] = impronta_pannello(root)
+    del eduwisp, root
+    return c
+
+
+def domande_macchina(nome, m):
+    print(f"\n== Macchina «{nome}»")
+    m["mac"] = domanda("MAC della scheda di rete (più di uno separati da spazio)", testo_lista(m.get("mac"))).split()
+    m["componenti"] = domanda("Componenti: school, family, proxy o backup", m.get("componenti", "school family"))
+    comp = m["componenti"].split()
+    m["ip"] = domanda("Indirizzo IP con la maschera", m.get("ip", ""))
+    if "proxy" in comp:
+        m["ip_wan"] = domanda("Indirizzo pubblico (WAN) con la maschera", m.get("ip_wan", ""))
+    m["ip6"] = domanda("Indirizzo IPv6 con il prefisso (Invio per nessuno)", m.get("ip6", ""), False)
+    if m["ip6"]:
+        m["gateway6"] = domanda("Gateway IPv6", m.get("gateway6", ""))
+    else:
+        m.pop("ip6")
+        m.pop("gateway6", None)
+    m["sito"] = domanda("Nome del server (FQDN)", m.get("sito", ""))
+    if "school" in comp:
+        m["sito_scuola"] = domanda("Dominio della Scuola", m.get("sito_scuola", ""))
+        m["demo"] = si_no("Dati di esempio (istituto dimostrativo)?", bool(m.get("demo")))
+    if "family" in comp:
+        m["sito_famiglia"] = domanda("Dominio della Famiglia", m.get("sito_famiglia", ""))
+    if "school" in comp or "family" in comp:
+        m["esposizione"] = domanda("Esposizione: interna, proxy o pubblico", m.get("esposizione", "proxy"))
+        if m["esposizione"] == "proxy":
+            m["proxy"] = domanda("Indirizzo IP del reverse proxy", m.get("proxy", ""))
+    if "proxy" in comp:
+        print("Siti pubblicati, uno per riga: nome indirizzo porta domini. Riga vuota per finire.")
+        vecchi = m.get("rp_sites") or []
+        if vecchi:
+            for x in vecchi:
+                print(f"  {x['name']} {x['address']} {x.get('port', 8443)} {' '.join(x['domains'])}")
+        if not vecchi or not si_no("Tenere questi siti?", True):
+            righe = []
+            while True:
+                riga = input("  > ").strip()
+                if not riga:
+                    break
+                righe.append(riga)
+            m["rp_sites"] = moduli()[0].parse_siti("\n".join(righe))
+    return m
+
+
+def crea(percorso, uscita):
+    dati = carica(percorso) if os.path.exists(percorso) else {"eduwisp": 1}
+    if "macchine" not in dati:
+        dati = {"eduwisp": 1, "comune": {}, "macchine": {}}
+    answers, automatica = moduli()
+    comune = domande_comuni(dict(dati.get("comune") or {}))
+    comune = domande_password(comune)
+    macchine = {}
+    for nome, m in (dati.get("macchine") or {}).items():
+        if si_no(f"\nTenere la macchina «{nome}»?", True):
+            macchine[nome] = dict(m)
+    if macchine and si_no("Rivedere le macchine una per una?", False):
+        macchine = {n: domande_macchina(n, m) for n, m in macchine.items()}
+    while not macchine or si_no("\nAggiungere un'altra macchina?", False):
+        nome = domanda("Nome breve della macchina (per esempio demo)")
+        macchine[nome] = domande_macchina(nome, {})
+    print("\nOgni macchina che trova questa chiavetta cancella il suo disco e si installa SENZA domande.")
+    if domanda("Scrivi «sì» per confermare") != "sì":
+        sys.exit("Annullato: niente scritto.")
+    comune["cancella_disco"] = True
+    finale = {"eduwisp": 1, "comune": comune, "macchine": macchine}
+    print()
+    controlla(finale)
+    with open(percorso, "w", encoding="utf-8") as f:
+        json.dump(finale, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    iso(finale, uscita)
+    print(f"Risposte salvate in {percorso} (senza password: solo le impronte).")
+
+
 def main(args):
-    if len(args) == 2 and args[0] == "controlla":
+    if len(args) == 3 and args[0] == "crea":
+        crea(args[1], args[2])
+    elif len(args) == 2 and args[0] == "controlla":
         controlla(carica(args[1]))
     elif len(args) == 3 and args[0] == "iso":
         iso(prepara(carica(args[1])), args[2])

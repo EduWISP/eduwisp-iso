@@ -184,3 +184,15 @@ def test_strumento_controlla_tutte_le_macchine(capsys):
         assert "sia di" in str(e)
     else:
         raise AssertionError("doveva rifiutare il MAC doppio")
+
+
+def test_impronta_django_valida():
+    s = strumento()
+    h = s.impronta_django("una-password-lunga", sale="salesalesalesale12345", iterazioni=10000)
+    assert R.IMPRONTA_DJANGO.fullmatch(h)
+    _, it, sale, dk = h.split("$")
+    assert base64.b64decode(dk) == hashlib.pbkdf2_hmac("sha256", b"una-password-lunga", sale.encode(), int(it), 32)
+    r, errore = R.automatiche(dict(BASE, password_hash=h), ["/dev/sda"])
+    assert errore == "" and r["password"] == "" and r["password_hash"] == h
+    assert "password EduWISP delle risposte" in "\n".join(R.accessi(dict(r, componenti="school", sito_scuola="s.example.org")))
+    assert "pbkdf2" in R.automatiche(dict(BASE, password_hash="pbkdf2_sha256$1$x$y"), ["/dev/sda"])[1]

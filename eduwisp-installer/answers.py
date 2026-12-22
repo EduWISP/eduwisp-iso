@@ -24,9 +24,13 @@ def accessi(r):
     if "family" in comp and r.get("sito_famiglia"):
         righe.append(f"Famiglia — https://{r['sito_famiglia']}")
     if righe:
-        righe.append(f"    accesso: utente «{utente}», password «{password}»")
+        scelta = "la password EduWISP delle risposte" if r.get("password_hash") else f"password «{password}»"
+        righe.append(f"    accesso: utente «{utente}», {scelta}")
     righe.append(f"Pannello di gestione — https://{ip}:9443")
-    righe.append("    accesso: utente «admin», con la password di root scelta qui")
+    if r.get("automatica") and not r.get("root_hash"):
+        righe.append("    accesso: utente «admin», con la password di root qui sopra")
+    else:
+        righe.append("    accesso: utente «admin», con la password di root scelta qui")
     return righe
 
 APERTURA = {"tpm": "TPM di questo server", "tang": "servizio Tang {tang}", "mano": "a mano, con il codice a ogni avvio"}
@@ -271,7 +275,11 @@ def amministratore(r):
     if not re.fullmatch(r"[a-z][a-z0-9._-]{2,30}", r["utente"]):
         return "Nome utente: da 3 a 31 caratteri, lettere minuscole, numeri, punto e trattini."
     # Installazione automatica con la password di root scelta: ne arrivano solo le impronte.
-    campi = (("password", "EduWISP"),) if r.get("root_hash") else (("password", "EduWISP"), ("root", "root"))
+    campi = [] if r.get("password_hash") else [("password", "EduWISP")]
+    if not r.get("root_hash"):
+        campi.append(("root", "root"))
+    if r.get("password_hash") and not IMPRONTA_DJANGO.fullmatch(r["password_hash"]):
+        return "Impronta della password EduWISP: serve il formato pbkdf2_sha256$… di eduwisp-risposte."
     for campo, nome in campi:
         if len(r[campo]) < 12:
             return f"Password di {nome}: almeno 12 caratteri."
@@ -282,6 +290,8 @@ def amministratore(r):
             return "Impronta della password di root: serve il formato crypt ($y$… o $6$…)."
         if not IMPRONTA_PANNELLO.fullmatch(r.get("pannello_hash", "")):
             return "Impronta della password del pannello: serve il formato scrypt$… di eduwisp-risposte."
+        return ""
+    if r.get("password_hash"):
         return ""
     if r["password"] == r["root"]:
         return "Usa due password diverse per EduWISP e per root."
@@ -334,6 +344,7 @@ def rete_di(ip):
 
 # --- installazione automatica (ADR-0041) ---------------------------------------------------
 IMPRONTA_ROOT = re.compile(r"\$(y|6)\$[A-Za-z0-9./$=_-]{20,200}")
+IMPRONTA_DJANGO = re.compile(r"pbkdf2_sha256\$[0-9]{5,8}\$[A-Za-z0-9]{12,64}\$[A-Za-z0-9+/]{43}=")
 IMPRONTA_PANNELLO = re.compile(r"scrypt\$[0-9]+\$[0-9]+\$[0-9]+\$[A-Za-z0-9+/=]{16,64}\$[A-Za-z0-9+/=]{40,64}")
 TIPI_SSH = ("ssh-ed25519", "ssh-rsa", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521")
 VERSIONE_RISPOSTE = 1
@@ -341,7 +352,7 @@ VERSIONE_RISPOSTE = 1
 TESTI = ("componenti", "disco", "ip", "gateway", "dns", "ip6", "gateway6", "ip_wan", "sito", "esposizione",
          "proxy", "sito_scuola", "sito_famiglia", "amministrazione", "porta", "apertura", "tang", "email",
          "utente", "tastiera", "tls_metodo", "tls_cert", "tls_key", "acme_email", "dns_provider",
-         "dns_credenziali", "root_hash", "pannello_hash")
+         "dns_credenziali", "root_hash", "pannello_hash", "password_hash")
 LISTE = ("rp_sites", "bk_clients")
 ALFABETO_PASSWORD = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -395,7 +406,7 @@ def automatiche(dati, dischi=()):
         r["disco"] = dischi[0]
     if "amministrazione" not in dati:
         r["amministrazione"] = rete_di(r.get("ip", ""))
-    r["password"] = r["password2"] = password_generata()
+    r["password"] = r["password2"] = "" if r.get("password_hash") else password_generata()
     r["root"] = r["root2"] = "" if r.get("root_hash") else password_generata()
     r["automatica"] = "sì"
     for controllo in (componenti, disco, rete, sito, accesso, tang, amministratore, proxy_siti, certificato):
