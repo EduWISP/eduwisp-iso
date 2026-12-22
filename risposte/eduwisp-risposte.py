@@ -144,12 +144,13 @@ def controlla(dati):
                 sys.exit(f"Macchina «{nome}»: {errore}")
             insiemi.append((nome, unite))
     for nome, d in insiemi:
-        r, errore = answers.automatiche(d, ["/dev/disco-di-prova"])
+        r, errore = answers.automatiche(d, ["/dev/disco-automatico"])
         if errore:
             sys.exit((f"Macchina «{nome}»: " if nome else "") + errore)
         if nome:
             print(f"=== {nome}")
-        print(answers.riassunto(r) + "\n")
+        testo = answers.riassunto(r).replace("/dev/disco-automatico", "l'unico disco adatto della macchina")
+        print(testo + "\n")
 
 
 def testo_risposte(dati):
