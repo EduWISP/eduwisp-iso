@@ -47,7 +47,7 @@ rm "$L/sistema.tar"
 
 echo "== installer"
 mkdir "$L/installer"
-cp "$QUI"/eduwisp-installer/{interface.py,engine.py,answers.py,eduwisp-mark.svg} "$L/installer/"
+cp "$QUI"/eduwisp-installer/{interface.py,engine.py,answers.py,automatica.py,eduwisp-mark.svg} "$L/installer/"
 cp "$QUI"/eduwisp-installer/{eduwisp-installer.service,start.sh} "$L/installer/"
 mmdebstrap --variant=important --components=main,non-free-firmware \
   --include="$COMUNI,age,clevis,clevis-luks,clevis-tpm2,tpm2-tools,live-boot,live-boot-initramfs-tools,gdisk,parted,dosfstools,e2fsprogs,squashfs-tools,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xserver-xorg-video-vesa,xinit,x11-xserver-utils,x11-xkb-utils,openbox,python3-gi,gir1.2-gtk-3.0,librsvg2-common,fonts-dejavu-core,adwaita-icon-theme" \

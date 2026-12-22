@@ -4,6 +4,10 @@
 
 - `eduwisp-risposte.py` è **multipiattaforma** (Linux, Windows, Mac): impronta `$6$` e ISO delle risposte calcolate in Python, senza `openssl` né `xorriso`. `chiavetta` copia le risposte su una chiavetta già montata e le dà l'etichetta `EDUWISPDATA`. / *`eduwisp-risposte.py` now runs on Linux, Windows and Mac: pure-Python crypt hash and ISO; `chiavetta` copies the answers onto a mounted stick and labels it.*
 
+## v1.2.1 — 2026-12-22
+
+- **Correzione:** nella v1.2.0 il nuovo modulo `automatica.py` non era copiato nella ISO, così l'installatore si chiudeva subito all'avvio, anche quello guidato. **Non usare la v1.2.0.** Un test controlla ora che ogni modulo dell'installatore finisca nella ISO. / *Fix: v1.2.0 did not ship `automatica.py`, so the installer quit at start-up. Do not use v1.2.0; a test now checks that every installer module is copied.*
+
 ## v1.2.0 — 2026-12-22
 
 - **Installazione automatica** (ADR-0041). Il primo passo dell'installatore è cercare una chiavetta delle risposte: un volume `EDUWISPDATA` o `CIDATA` con `eduwisp.json`, cioè una chiavetta USB o una piccola ISO nel secondo lettore della VM. Se le risposte sono valide mostra il riepilogo per 30 secondi, con Esc per annullare, poi installa e riavvia da solo. Se non sono valide si apre l'installatore guidato, con l'errore e i campi già compilati. / *Unattended install (ADR-0041): the installer first looks for an answers volume (USB stick or small ISO); valid answers install with no questions after a 30-second summary.*
