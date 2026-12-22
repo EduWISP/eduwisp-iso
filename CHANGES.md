@@ -2,13 +2,15 @@
 
 ## Non rilasciato / Unreleased
 
+- `eduwisp-risposte.py` è **multipiattaforma** (Linux, Windows, Mac): impronta `$6$` e ISO delle risposte calcolate in Python, senza `openssl` né `xorriso`. `chiavetta` copia le risposte su una chiavetta già montata e le dà l'etichetta `EDUWISPDATA`. / *`eduwisp-risposte.py` now runs on Linux, Windows and Mac: pure-Python crypt hash and ISO; `chiavetta` copies the answers onto a mounted stick and labels it.*
+
 ## v1.2.0 — 2026-12-22
 
 - **Installazione automatica** (ADR-0041). Il primo passo dell'installatore è cercare una chiavetta delle risposte: un volume `EDUWISPDATA` o `CIDATA` con `eduwisp.json`, cioè una chiavetta USB o una piccola ISO nel secondo lettore della VM. Se le risposte sono valide mostra il riepilogo per 30 secondi, con Esc per annullare, poi installa e riavvia da solo. Se non sono valide si apre l'installatore guidato, con l'errore e i campi già compilati. / *Unattended install (ADR-0041): the installer first looks for an answers volume (USB stick or small ISO); valid answers install with no questions after a 30-second summary.*
 - **Una sola chiavetta per tutte le macchine:** ognuna trova le sue risposte dal MAC di una sua scheda di rete, sia sulle macchine fisiche sia nelle VM. / *One answers stick for all machines, each picked by MAC address.*
 - Le risposte non contengono password in chiaro: solo impronte, oppure password generate. Contengono le chiavi SSH, quindi si entra subito con la chiave, senza il primo accesso con password. Codice dei dati e password generate sono cifrati con `age` per quelle chiavi in `/root/EDUWISP-CREDENZIALI.age`. / *No cleartext passwords in the answers; key-only SSH from the start; data code encrypted with age for the SSH keys.*
 - `eduwisp-risposte crea` fa le domande da terminale, password comprese (le stesse per tutte le macchine, salvate solo come impronta), poi crea la ISO da scrivere sulla chiavetta o da caricare su Proxmox. Ruolo `ansible-eduwisp` aggiornato (`fc7b801`): l'amministratore EduWISP si crea anche dall'impronta. / *`eduwisp-risposte crea` asks the questions, passwords included (hashes only), and builds the ISO; role updated to accept the admin password hash.*
-- Nuovo strumento `risposte/eduwisp-risposte` per preparare la chiavetta o la ISO delle risposte, con tre esempi. / *New `eduwisp-risposte` tool and examples.*
+- Nuovo strumento `risposte/eduwisp-risposte.py` per preparare la chiavetta o la ISO delle risposte, con tre esempi. / *New `eduwisp-risposte` tool and examples.*
 - Il file delle credenziali prende il nome dal tipo di installazione (`EDUWISP-CREDENZIALI-backup.txt`, `-scuola-famiglia`…). Nell'installazione automatica la copia cifrata finisce anche sulla chiavetta delle risposte, se è scrivibile. / *The credentials file is named after the install type; in unattended mode its encrypted copy is also saved on the answers stick when writable.*
 - La chiavetta delle risposte non compare mai tra i dischi da cancellare. / *The answers stick is never offered as a target disk.*
 - Proxy e backup invariati rispetto alla v1.1.8. / *Proxy and backup roles unchanged from v1.1.8.*

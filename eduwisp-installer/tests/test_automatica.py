@@ -19,7 +19,7 @@ BASE = dict(eduwisp=1, cancella_disco=True, componenti="backup", ip="192.168.1.2
 
 
 def strumento():
-    percorso = os.path.join(QUI, "risposte", "eduwisp-risposte")
+    percorso = os.path.join(QUI, "risposte", "eduwisp-risposte.py")
     loader = importlib.machinery.SourceFileLoader("eduwisp_risposte", percorso)
     spec = importlib.util.spec_from_loader("eduwisp_risposte", loader)
     m = importlib.util.module_from_spec(spec)
@@ -208,3 +208,30 @@ def test_protezione_dal_giro_infinito():
     assert not A.appena_installata(A.segno(i, 1000), i, adesso=1000 + 13 * 3600)
     assert not A.appena_installata(A.segno("altra", 1000), i, adesso=1100)
     assert not A.appena_installata("", i) and not A.appena_installata("rotto", i)
+
+
+def test_impronta_root_in_python_come_glibc():
+    sys.path.insert(0, os.path.join(QUI, "risposte"))
+    import sha512crypt
+    # Esempio della specifica di Drepper, «Unix crypt using SHA-256 and SHA-512».
+    assert sha512crypt.impronta("Hello world!", "saltstring") == (
+        "$6$saltstring$svn8UoSVapNtMuq1ukKS4tPQd8iKwSMHWjl/O817G3uBnIFNjnQJu"
+        "esI68u4OTLiBFdcbYEdFCoEOfaS35inz1")
+    assert sha512crypt.impronta("Hello world!", "saltstringsaltstring", 10000) == (
+        "$6$rounds=10000$saltstringsaltst$OW1/O6BYHV6BcXZu8QVeXbDWra3Oeqh0sb"
+        "HbbMCVNSnCM/UrjmM0Dp8vOuZeHBy/YTBmSK6H9qs/y3RnOaw5v.")
+    assert R.IMPRONTA_ROOT.fullmatch(strumento().impronta_root("una-password-lunga"))
+
+
+def test_iso_delle_risposte_in_python():
+    sys.path.insert(0, os.path.join(QUI, "risposte"))
+    import iso9660
+    contenuto = json.dumps(BASE).encode()
+    img = iso9660.crea("EDUWISPDATA", {"eduwisp.json": contenuto})
+    assert len(img) % 2048 == 0
+    pvd = img[16 * 2048:17 * 2048]
+    assert pvd[1:6] == b"CD001" and pvd[40:72].rstrip() == b"EDUWISPDATA"
+    assert img[17 * 2048] == 255
+    radice = img[20 * 2048:21 * 2048]
+    assert b"EDUWISP.JSON;1" in radice
+    assert contenuto in img
