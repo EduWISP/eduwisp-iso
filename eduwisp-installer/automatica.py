@@ -3,7 +3,7 @@
 """Installazione automatica (ADR-0041): il primo passo dell'installatore è cercare le risposte.
 
 Le risposte stanno su un volume con etichetta CIDATA (come il NoCloud di cloud-init, anche il
-disco cloud-init di Proxmox) o EDUWISPAUTO: chiavetta USB, secondo lettore CD, disco virtuale.
+disco cloud-init di Proxmox) o EDUWISP-DATA: chiavetta USB, secondo lettore CD, disco virtuale.
 Il file è eduwisp.json, oppure user-data se contiene JSON (con cicustom di Proxmox).
 
 Una sola chiavetta può servire più macchine: in «macchine» ognuna ha le sue risposte e il MAC di
@@ -17,7 +17,7 @@ import time
 import subprocess
 import tempfile
 
-ETICHETTE = ("CIDATA", "EDUWISPAUTO")
+ETICHETTE = ("CIDATA", "EDUWISP-DATA")
 FILE = ("eduwisp.json", "user-data")
 
 

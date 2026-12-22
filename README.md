@@ -56,7 +56,7 @@ Poi SSH accetta solo la chiave. Tempo scaduto? Dalla console, come root: `eduwis
 
 ## Installazione automatica / Unattended install
 
-La prima cosa che fa l'installatore è cercare una **chiavetta delle risposte**: un volume con etichetta `EDUWISPAUTO` (o `CIDATA`) con dentro `eduwisp.json` ([ADR-0041](https://github.com/EduWISP/docs/blob/main/docs/decisioni/0041-installazione-automatica.md)). Se lo trova ed è valido, mostra il riepilogo per 30 secondi (**Esc** per annullare e proseguire a mano) e installa senza domande. Se il file non va bene, si apre l'installatore di sempre con l'errore e i campi già compilati.
+La prima cosa che fa l'installatore è cercare una **chiavetta delle risposte**: un volume con etichetta `EDUWISP-DATA` (o `CIDATA`) con dentro `eduwisp.json` ([ADR-0041](https://github.com/EduWISP/docs/blob/main/docs/decisioni/0041-installazione-automatica.md)). Se lo trova ed è valido, mostra il riepilogo per 30 secondi (**Esc** per annullare e proseguire a mano) e installa senza domande. Se il file non va bene, si apre l'installatore di sempre con l'errore e i campi già compilati.
 
 - **Le domande:** `risposte/eduwisp-risposte crea eduwisp.json risposte.iso` chiede da terminale i valori comuni, le **password** (le stesse per tutte le macchine: non si vedono e nel file finiscono solo le impronte) e le macchine una per una. Alla fine crea la ISO. Se `eduwisp.json` c'è già, ripropone i suoi valori: basta Invio. Di solito c'è un solo amministratore, che usa sempre la stessa chiavetta.
 - **Macchina fisica:** una chiavetta USB preparata con `risposte/eduwisp-risposte chiavetta RISPOSTE.json /dev/sdX`.
@@ -73,7 +73,7 @@ Si entra subito con la chiave (`ssh -p PORTA root@IP`), senza la procedura del p
 
 Nell'esempio del proxy i domini `example.org` vanno sostituiti: il controllo rifiuta di pubblicare domini d'esempio.
 
-🇬🇧 *The installer first looks for an answers volume labelled `EDUWISPAUTO` (or `CIDATA`) holding `eduwisp.json`, which may describe several machines, each picked by the MAC address of one of its network cards: a USB stick, or a small ISO in a VM's second CD drive, both made with `risposte/eduwisp-risposte`. It shows the summary for 30 seconds (Esc to cancel), then installs unattended. The file never holds cleartext passwords (only hashes, or generated ones); you log in with your SSH key, and the data code is encrypted for your SSH keys in `/root/EDUWISP-CREDENZIALI.age`.*
+🇬🇧 *The installer first looks for an answers volume labelled `EDUWISP-DATA` (or `CIDATA`) holding `eduwisp.json`, which may describe several machines, each picked by the MAC address of one of its network cards: a USB stick, or a small ISO in a VM's second CD drive, both made with `risposte/eduwisp-risposte`. It shows the summary for 30 seconds (Esc to cancel), then installs unattended. The file never holds cleartext passwords (only hashes, or generated ones); you log in with your SSH key, and the data code is encrypted for your SSH keys in `/root/EDUWISP-CREDENZIALI.age`.*
 
 ## Costruire / Build
 
