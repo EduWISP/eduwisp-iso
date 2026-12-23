@@ -2,6 +2,10 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.2.4 — 2026-12-23
+
+- Ruolo `ansible-eduwisp` aggiornato (`5e93dff`): piattaforma **1.0.3**. Il server famiglia offre l'app del figlio 1.0.0 e i dati per il QR della prima accensione (app del figlio come gestore del dispositivo, ADR-0039), e non blocca mai i siti di aiuto (Telefono Azzurro, 114, 1522, Polizia postale). / *Role updated: platform 1.0.3 with the child app 1.0.0, first-boot QR provisioning data and always-allowed help sites.*
+
 ## v1.2.3 — 2026-12-22
 
 - Ruolo `ansible-eduwisp` aggiornato (`d18bd85`): piattaforma **1.0.2** con i filtri web per età (ADR-0042). Le installazioni con il controllo familiare scaricano le liste UT1 al primo avvio (serve internet; senza, il primo avvio non si ferma) e poi ogni settimana. / *Role updated: platform 1.0.2 with age-based web filters; UT1 lists downloaded at first boot and weekly.*
