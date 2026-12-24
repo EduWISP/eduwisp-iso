@@ -64,9 +64,18 @@ cp "$L"/boot/initrd.img-* "$L/iso/live/initrd.img"
 echo "== ruoli e primo avvio"
 git -c safe.directory='*' -C "$ROLE" archive "$COMMIT" | tar -x -C "$L/iso/eduwisp/install/ansible-eduwisp"
 cp -r "$QUI/first-boot" "$L/iso/eduwisp/install/"
+# App del figlio per il server famiglia (APP_FIGLIO): scaricata e controllata con l'impronta.
+(
+  . "$QUI/APP_FIGLIO"
+  mkdir -p "$L/iso/eduwisp/install/app"
+  curl -fsSL --retry 3 -o "$L/iso/eduwisp/install/app/eduwisp-controllo-familiare.apk" "$URL"
+  echo "$SHA256  $L/iso/eduwisp/install/app/eduwisp-controllo-familiare.apk" | sha256sum -c --quiet
+  printf %s "$FIRMA" > "$L/iso/eduwisp/install/app/firma.txt"
+)
 {
   echo "EduWISP $VERSIONE"
   echo "ansible-eduwisp $(git -c safe.directory='*' -C "$ROLE" rev-parse "$COMMIT")"
+  echo "app-figlio $(. "$QUI/APP_FIGLIO"; echo "$VERSIONE")"
 } > "$L/iso/eduwisp/install/version"
 # Ruoli dei componenti Proxy e Backup: senza di essi l'installatore non può offrirli.
 for comp in "proxy $PROXY_ROLE $PROXY_COMMIT" "backup $BACKUP_ROLE $BACKUP_COMMIT"; do

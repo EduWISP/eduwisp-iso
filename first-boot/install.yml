@@ -78,6 +78,12 @@
     eduwisp_android_dpc_apk: ""
     eduwisp_android_student_app_apk: ""
     eduwisp_android_dpc: {component_name: "", download_url: "", signature_checksum: ""}
+    app_figlio: /opt/eduwisp-install/app/eduwisp-controllo-familiare.apk
+    app_figlio_firma: /opt/eduwisp-install/app/firma.txt
+    # App del figlio inclusa nella ISO (APP_FIGLIO): pubblicata dal server famiglia, con il QR
+    # della prima accensione (ADR-0039). Se manca, il server funziona senza.
+    eduwisp_android_family_app_apk: "{{ app_figlio if app_figlio is file else '' }}"
+    eduwisp_android_family_app_signature_checksum: "{{ (lookup('ansible.builtin.file', app_figlio_firma, errors='ignore') | default('', true)) if app_figlio is file else '' }}"
     # Singleton di host (CrowdSec, backup locale): su una VM all-in-one li configura la
     # scuola, una volta sola. La famiglia li salta per non riconfigurare due volte la stessa
     # istanza CrowdSec (è a livello di host) né reinizializzare il repo borg condiviso.
