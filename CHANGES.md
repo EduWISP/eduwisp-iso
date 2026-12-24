@@ -2,6 +2,10 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.2.5 — 2026-12-24
+
+- La ISO include l'app del figlio 1.1.0 (file `APP_FIGLIO`, scaricata in build e controllata con l'impronta SHA-256). Il server famiglia installato dalla ISO la pubblica in `/app/eduwisp-controllo-familiare.apk` e offre il QR della prima accensione (ADR-0039). / *The ISO bundles the child app 1.1.0 (`APP_FIGLIO`, downloaded at build time and checked against its SHA-256). A family server installed from the ISO publishes it and offers the first-boot QR (ADR-0039).*
+
 ## v1.2.4 — 2026-12-23
 
 - Ruolo `ansible-eduwisp` aggiornato (`5e93dff`): piattaforma **1.0.3**. Il server famiglia offre l'app del figlio 1.0.0 e i dati per il QR della prima accensione (app del figlio come gestore del dispositivo, ADR-0039), e non blocca mai i siti di aiuto (Telefono Azzurro, 114, 1522, Polizia postale). / *Role updated: platform 1.0.3 with the child app 1.0.0, first-boot QR provisioning data and always-allowed help sites.*

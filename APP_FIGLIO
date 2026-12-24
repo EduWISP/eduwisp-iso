@@ -1,0 +1,8 @@
+# App del figlio (eduwisp-family-android) inclusa nella ISO: il server famiglia la pubblica
+# in /app/eduwisp-controllo-familiare.apk e offre il QR della prima accensione (ADR-0039).
+# build.sh la scarica dal rilascio GitHub e controlla l'impronta: se non coincide, si ferma.
+VERSIONE=1.1.0
+URL=https://github.com/EduWISP/eduwisp-family-android/releases/download/v1.1.0/eduwisp-controllo-familiare-1.1.0.apk
+SHA256=5ef2d893fefde7bba50c310d478e3e2a0582898319f694f0234c76bd8c7b97cb
+# Impronta SHA-256 del certificato di firma, in base64url senza «=» (è pubblica).
+FIRMA=WGMOwRe_yGOgkOKsL61134Fnl_J0na3EKdRm-syRmcY
