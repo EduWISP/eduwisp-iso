@@ -2,6 +2,11 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.2.6 — 2026-12-27
+
+- Ruolo con la piattaforma **1.0.4**: categoria silenziosa «pubblicità e tracciamento» del filtro web (ADR-0042) e liste rigenerate dopo ogni aggiornamento. / *Role with platform 1.0.4: silent «ads and tracking» web filter category.*
+- La ISO include l'app del figlio **1.2.0** (`APP_FIGLIO`). / *Ships the child app 1.2.0.*
+
 ## v1.2.5 — 2026-12-24
 
 - La ISO include l'app del figlio 1.1.0 (file `APP_FIGLIO`, scaricata in build e controllata con l'impronta SHA-256). Il server famiglia installato dalla ISO la pubblica in `/app/eduwisp-controllo-familiare.apk` e offre il QR della prima accensione (ADR-0039). / *The ISO bundles the child app 1.1.0 (`APP_FIGLIO`, downloaded at build time and checked against its SHA-256). A family server installed from the ISO publishes it and offers the first-boot QR (ADR-0039).*
