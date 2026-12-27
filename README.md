@@ -24,7 +24,7 @@ Requisiti: PC o VM a 64 bit, 2 CPU, 4 GB di RAM, **un solo disco** da 40 GB (min
 3. **Scrivi il codice dei dati e conservalo fuori dal server:** serve quando l'apertura automatica non funziona.
 4. Togli la ISO e riavvia. Il primo avvio installa tutto da solo in circa 10 minuti.
 
-**Avvio e dati:** il sistema non è cifrato e si avvia sempre da solo. I dati delle famiglie (database, chiavi, certificato, log) stanno in una partizione cifrata (LUKS2). All'avvio si aprono in uno di questi modi, scelto nell'installatore:
+**Avvio e dati:** il sistema non è cifrato e si avvia sempre da solo. `/var` e `/home` stanno in partizioni separate, così se si riempiono il sistema resta in piedi. I dati delle famiglie (database, chiavi, certificato, log) stanno in una partizione cifrata (LUKS2). All'avvio si aprono in uno di questi modi, scelto nell'installatore:
 
 | Modo | Come | Limiti |
 |---|---|---|
