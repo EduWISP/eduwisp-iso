@@ -2,6 +2,10 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.2.8 — 2026-12-28
+
+- Ruolo con la piattaforma **1.0.11**: segnalazioni di bullismo e sui docenti, tasto SOS a scuola con planimetrie e beacon, pannello web del genitore ad albero, blocco della pubblicità, gli APK delle app ricopiati a ogni aggiornamento. / *Platform 1.0.11: reports, school SOS with floor plans and beacons, tree-style parent web panel, ad blocking, APKs copied on every upgrade.*
+
 ## v1.2.7 — 2026-12-28
 
 - `/var` (5 GB) e `/home` (1 GB) in partizioni separate dal sistema (8 GB), con `nodev,nosuid` (e `noexec` per `/home`): se si riempiono, il sistema resta in piedi. Stessi 14 GB di prima, disco minimo invariato. / *Separate /var and /home partitions.*
