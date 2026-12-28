@@ -2,6 +2,12 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.2.7 — 2026-12-28
+
+- `/var` (5 GB) e `/home` (1 GB) in partizioni separate dal sistema (8 GB), con `nodev,nosuid` (e `noexec` per `/home`): se si riempiono, il sistema resta in piedi. Stessi 14 GB di prima, disco minimo invariato. / *Separate /var and /home partitions.*
+- Ruolo con la piattaforma **1.0.5**: verifica in due passaggi anche dal browser e nell'amministrazione `/school/` e `/family/`, rafforzamento oltre Lynis 85, log di sicurezza remoti con TLS verificato (facoltativi). / *Platform 1.0.5: web two-step verification, more hardening, optional verified remote security logs.*
+- Ruolo di backup che può ricevere i log di sicurezza dei server, accettando solo le impronte dei certificati conosciuti. / *Backup role can receive the servers' security logs.*
+
 ## v1.2.6 — 2026-12-27
 
 - Ruolo con la piattaforma **1.0.4**: categoria silenziosa «pubblicità e tracciamento» del filtro web (ADR-0042) e liste rigenerate dopo ogni aggiornamento. / *Role with platform 1.0.4: silent «ads and tracking» web filter category.*

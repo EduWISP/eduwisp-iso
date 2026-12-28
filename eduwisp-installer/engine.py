@@ -164,22 +164,30 @@ def genera_interfaces(scheda, ip, gateway, scheda_wan=None, ip_wan=None, ip6=Non
 def prepara_disco(disco, codice):
     esegui("wipefs", "-a", disco)
     esegui("sgdisk", "-Z", disco)
-    esegui("sgdisk", "-n1:0:+1M", "-t1:ef02", "-n2:0:+512M", "-t2:ef00", "-n3:0:+14G", "-t3:8300",
-           "-n4:0:+2G", "-t4:8200", "-n5:0:0", "-t5:8309", disco)
+    # /var e /home separati dal sistema: se si riempiono, il sistema resta in piedi (Lynis FILE-6310).
+    # Gli stessi 14 GB di prima: sistema 8, /var 5, /home 1.
+    esegui("sgdisk", "-n1:0:+1M", "-t1:ef02", "-n2:0:+512M", "-t2:ef00", "-n3:0:+8G", "-t3:8300",
+           "-n4:0:+5G", "-t4:8300", "-n5:0:+1G", "-t5:8302", "-n6:0:+2G", "-t6:8200", "-n7:0:0", "-t7:8309", disco)
     esegui("partprobe", disco)
     esegui("udevadm", "settle")
-    p = {k: partizione(disco, n) for k, n in (("efi", 2), ("sistema", 3), ("swap", 4), ("dati", 5))}
+    p = {k: partizione(disco, n) for k, n in (("efi", 2), ("sistema", 3), ("var", 4), ("home", 5),
+                                                       ("swap", 6), ("dati", 7))}
     for x in p.values():
         esegui("wipefs", "-a", x)
     esegui("cryptsetup", "luksFormat", "--type", "luks2", "--batch-mode", "--key-file", "-", p["dati"], ingresso=codice)
     esegui("cryptsetup", "open", "--key-file", "-", p["dati"], "eduwisp_dati", ingresso=codice)
     esegui("mkfs.vfat", "-F32", "-n", "EFI", p["efi"])
     esegui("mkfs.ext4", "-q", "-F", "-L", "sistema", p["sistema"])
+    esegui("mkfs.ext4", "-q", "-F", "-L", "var", p["var"])
+    esegui("mkfs.ext4", "-q", "-F", "-L", "home", p["home"])
     esegui("mkfs.ext4", "-q", "-F", "-L", "dati", "/dev/mapper/eduwisp_dati")
     os.makedirs(T, exist_ok=True)
     esegui("mount", p["sistema"], T)
     os.makedirs(T + "/boot/efi", exist_ok=True)
     esegui("mount", p["efi"], T + "/boot/efi")
+    for k in ("var", "home"):
+        os.makedirs(f"{T}/{k}", exist_ok=True)
+        esegui("mount", "-o", "nodev,nosuid", p[k], f"{T}/{k}")
     return p
 
 
@@ -224,10 +232,11 @@ def configura(r, p, cart):
     if r.get("ip_wan"):
         altre = [n for n in schede_di_rete() if n != r["scheda"]]
         r["scheda_wan"] = altre[0] if altre else None
-    uuid = {k: leggi("blkid", "-s", "UUID", "-o", "value", p[k]) for k in ("efi", "sistema", "dati")}
+    uuid = {k: leggi("blkid", "-s", "UUID", "-o", "value", p[k]) for k in ("efi", "sistema", "var", "home", "dati")}
     pid_swap = leggi("blkid", "-s", "PARTUUID", "-o", "value", p["swap"])
     scrivi("/etc/crypttab", f"cswap PARTUUID={pid_swap} /dev/urandom swap,cipher=aes-xts-plain64,size=512\n", 0o600)
     scrivi("/etc/fstab", f"UUID={uuid['sistema']} / ext4 errors=remount-ro 0 1\nUUID={uuid['efi']} /boot/efi vfat umask=0077 0 1\n"
+           f"UUID={uuid['var']} /var ext4 nodev,nosuid 0 2\nUUID={uuid['home']} /home ext4 nodev,nosuid,noexec 0 2\n"
            "/dev/mapper/cswap none swap sw 0 0\n")
     scrivi("/etc/eduwisp-data.conf", f"DISCO=/dev/disk/by-uuid/{uuid['dati']}\nCARTELLE=\"{' '.join(cart)}\"\n")
     nome = r["sito"].split(".")[0]
