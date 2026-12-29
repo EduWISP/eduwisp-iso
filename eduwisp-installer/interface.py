@@ -743,7 +743,8 @@ def main():
         r, errore = checks.automatiche(dati, [d["path"] for d in dischi()])
         r["impronta_risposte"] = impronta
         r["volume_risposte"] = automatica.DISPOSITIVO
-    if dati is not None and not errore and automatica.appena_installata(automatica.segno_sul_disco(r["disco"]), impronta):
+    # Una reinstallazione chiesta dalla console parte una volta sola (grub-reboot): niente giro infinito.
+    if dati is not None and not errore and not automatica.REINSTALLA and automatica.appena_installata(automatica.segno_sul_disco(r["disco"]), impronta):
         mostra(GiaInstallata(origine))
     elif dati is not None and not errore:
         mostra(Automatica(r, origine))
