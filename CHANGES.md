@@ -1,7 +1,10 @@
 # Changelog — eduwisp-iso
 
-## Non rilasciato / Unreleased
+## v1.2.9 — 2026-12-29
 
+- Ruolo con la piattaforma **1.0.22**: scuola ad albero al posto del portale classico (istituto, plessi, classi, famiglie), pannello del genitore ad albero, firma delle azioni dal telefono, registro a catena. / *Platform 1.0.22: school tree interface.*
+- Console dei server (ADR-0044): agenti di stato, azioni con conferma, reinstallazione e ripristino da un backup scelto, su tutti i ruoli (scuola, famiglia, proxy, backup). `eduwisp-backup ripristina` con ritorno automatico allo stato di prima. / *Console agents: actions, reinstall, restore.*
+- Collezioni Ansible dei ruoli da git, senza Galaxy. / *Collections from git.*
 - Installatore: con `eduwisp.reinstalla` all'avvio legge le risposte da `/eduwisp-reinstalla` sul disco del server (reinstallazione chiesta dalla console, ADR-0044) e non applica la protezione dal giro infinito, perché l'avvio è uno solo. / *Installer: answers from disk for console reinstall.*
 ## v1.2.8 — 2026-12-28
 
