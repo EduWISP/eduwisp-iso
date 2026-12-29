@@ -23,6 +23,8 @@ def accessi(r):
         righe.append(f"Scuola — https://{r['sito_scuola']}")
     if "family" in comp and r.get("sito_famiglia"):
         righe.append(f"Famiglia — https://{r['sito_famiglia']}")
+    if "console" in comp:
+        righe.append(f"Console dei server — https://{r.get('sito', '')} (solo dalla rete locale)")
     if righe:
         scelta = "la password EduWISP delle risposte" if r.get("password_hash") else f"password «{password}»"
         righe.append(f"    accesso: utente «{utente}», {scelta}")
@@ -34,12 +36,13 @@ def accessi(r):
     return righe
 
 APERTURA = {"tpm": "TPM di questo server", "tang": "servizio Tang {tang}", "mano": "a mano, con il codice a ogni avvio"}
-NOMI = {"school": "Scuola", "family": "Famiglia", "proxy": "Proxy (bordo)", "backup": "Backup"}
+NOMI = {"school": "Scuola", "family": "Famiglia", "proxy": "Proxy (bordo)", "backup": "Backup",
+        "console": "Console dei server"}
 TLS_NOMI = {"autofirmato": "autofirmato (prove)", "carica": "caricato",
             "http01": "Let's Encrypt (HTTP-01)", "dns01": "Let's Encrypt (DNS-01)"}
 
 
-TIPI = {"school": "scuola", "family": "famiglia", "proxy": "proxy", "backup": "backup"}
+TIPI = {"school": "scuola", "family": "famiglia", "proxy": "proxy", "backup": "backup", "console": "console"}
 
 
 def nome_credenziali(r):
@@ -70,6 +73,9 @@ def riassunto(r):
         righe.append(f"Proxy: {len(json.loads(r.get('rp_sites') or '[]'))} siti pubblicati")
     if "backup" in comp:
         righe.append("Backup: archivi sul disco principale (cifrati)")
+    if "console" in comp:
+        righe.append(f"Console: https://{r['sito']}   (solo dalla rete locale)")
+        righe.append(f"Certificato: {TLS_NOMI.get(r.get('tls_metodo', 'autofirmato'))}")
     if "school" in comp or "family" in comp:
         e = {"interna": "solo rete interna", "pubblico": "IP pubblico",
              "proxy": "reverse proxy " + r.get("proxy", "")}[r["esposizione"]]
@@ -154,7 +160,7 @@ def rete_ipv6(r):
     return ""
 
 
-COMPONENTI = ("school", "family", "proxy", "backup")
+COMPONENTI = ("school", "family", "proxy", "backup", "console")
 
 
 def componenti(r):
@@ -168,6 +174,8 @@ def componenti(r):
         return "Il Backup va su una macchina dedicata: installalo da solo."
     if "proxy" in s and s & {"school", "family"}:
         return "Il Proxy va su una macchina dedicata: installalo da solo."
+    if "console" in s and s != {"console"}:
+        return "La Console va su una macchina dedicata: installala da sola."
     return ""
 
 
@@ -313,9 +321,9 @@ def amministratore(r):
 
 
 def certificato(r):
-    """Come ottenere il certificato HTTPS dei server applicativi (Scuola/Famiglia)."""
+    """Come ottenere il certificato HTTPS dei server applicativi (Scuola/Famiglia) e della console."""
     c = set(r.get("componenti", "").split())
-    if not (c & {"school", "family"}):
+    if not (c & {"school", "family", "console"}):
         return ""
     m = r.get("tls_metodo", "autofirmato")
     if m not in METODI_TLS:

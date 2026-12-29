@@ -26,7 +26,8 @@ INSTALLA = "/run/live/medium/eduwisp/install"
 REGISTRO = "/var/log/eduwisp-installer.log"
 ALFABETO = "abcdefghjkmnpqrstuvwxyz23456789"  # senza caratteri che si confondono
 DATI = "/srv/dati"
-ISTANZE = ("school", "family")  # server applicativi, nomi delle istanze (ADR-0036)
+ISTANZE = ("school", "family", "console")  # istanze Django, nomi delle istanze (ADR-0036, ADR-0044)
+APP = {"school", "family", "console"}
 
 
 def _unici(seq):
@@ -37,7 +38,7 @@ def cartelle(comp):
     """Cartelle che vanno sulla partizione cifrata: tutto ciò che contiene dati, per i componenti scelti.
     Montate sopra il sistema, così a dati chiusi il server parte ma i servizi restano fermi."""
     c = ["var/lib/eduwisp-install", "etc/ssl/eduwisp", "var/log/journal"]
-    if "school" in comp or "family" in comp:
+    if APP & set(comp):
         c += ["var/lib/postgresql", "var/lib/valkey", "var/log/valkey", "var/log/postgresql",
               "var/cache/nginx", "var/log/nginx", "var/log/suricata", "etc/letsencrypt"]
         for i in ISTANZE:
@@ -53,7 +54,7 @@ def cartelle(comp):
 def unita(comp):
     """Unità che non devono partire finché i dati non sono aperti (ConditionPathIsMountPoint=/srv/dati)."""
     s = ["eduwisp-first-boot"]
-    if "school" in comp or "family" in comp:
+    if APP & set(comp):
         s += ["postgresql", "postgresql@", "valkey-server", "nginx", "suricata"]
         for i in ISTANZE:
             if i in comp:

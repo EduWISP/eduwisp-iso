@@ -1,5 +1,11 @@
 # Changelog — eduwisp-iso
 
+## v1.3.0 — 2026-12-29
+
+- Nuovo componente «Console dei server» (ADR-0044): da solo su una macchina dedicata, raggiungibile solo dalla rete locale, con certificato HTTPS come scuola e famiglia. Piattaforma 1.0.23. / *New «Server console» component, local network only.*
+- Ruoli di proxy e backup: tolgono le chiavi di una console che ha cambiato indirizzo; il backup riceve i log anche dalla console. / *Proxy and backup roles: old console keys removed; console logs received.*
+- «In prova» al posto di «beta» negli avvisi. / *“Testing” instead of “beta”.*
+
 ## v1.2.9 — 2026-12-29
 
 - Ruolo con la piattaforma **1.0.22**: scuola ad albero al posto del portale classico (istituto, plessi, classi, famiglie), pannello del genitore ad albero, firma delle azioni dal telefono, registro a catena. / *Platform 1.0.22: school tree interface.*

@@ -179,12 +179,14 @@ class Installatore(Gtk.Window):
         ("family", "Famiglia", "Il controllo familiare: posizione e uso dei telefoni dei figli."),
         ("proxy", "Proxy (bordo)", "Il reverse proxy che pubblica gli altri server su Internet. Da solo, su una macchina dedicata."),
         ("backup", "Backup", "L'archivio cifrato dei backup. Da solo, su una macchina dedicata."),
+        ("console", "Console dei server", "Controlla, aggiorna e ripristina tutti gli altri server, solo dalla "
+                                          "rete locale. Da sola, su una macchina dedicata."),
     ]
 
     def componenti(self, b):
         b.add(etichetta("Cosa installa questa macchina?"))
-        b.add(etichetta("Scuola e Famiglia possono stare insieme sulla stessa macchina. Proxy e Backup "
-                        "vanno ognuno su una macchina dedicata.", "spiega"))
+        b.add(etichetta("Scuola e Famiglia possono stare insieme sulla stessa macchina. Proxy, Backup e "
+                        "Console vanno ognuno su una macchina dedicata.", "spiega"))
         self.componenti_scelte = {}
         for chiave, nome, aiuto in self.COMPONENTI:
             c = Gtk.CheckButton(label=nome)
@@ -199,13 +201,13 @@ class Installatore(Gtk.Window):
         return [k for k, c in self.componenti_scelte.items() if c.get_active()]
 
     def aggiorna_componenti(self):
-        """Proxy e Backup escludono tutto il resto: scegliendo uno dei due, gli altri si
+        """Proxy, Backup e Console escludono tutto il resto: scegliendo uno dei due, gli altri si
         deselezionano (non solo si disabilitano) così la scelta resta sempre valida."""
         if getattr(self, "_agg_comp", False):
             return
         self._agg_comp = True
         attivi = self.componenti_attivi()
-        solo = next((k for k in ("backup", "proxy") if k in attivi), None)
+        solo = next((k for k in ("backup", "proxy", "console") if k in attivi), None)
         for k, c in self.componenti_scelte.items():
             if solo is not None and k != solo:
                 c.set_active(False)
@@ -314,7 +316,7 @@ class Installatore(Gtk.Window):
 
         # Certificato HTTPS dei server applicativi (Scuola/Famiglia).
         self.box_cert = self._box(b)
-        self.box_cert.add(etichetta("Certificato HTTPS (Scuola/Famiglia)"))
+        self.box_cert.add(etichetta("Certificato HTTPS"))
         self.tls = []
         g = None
         for chiave, t in (("autofirmato", "Autofirmato (solo per prove: il browser avvisa, le app non si collegano)"),
@@ -359,8 +361,8 @@ class Installatore(Gtk.Window):
         self.box_proxy.set_visible("proxy" in comp)
         self.box_backup.set_visible("backup" in comp)
         self.box_esposizione.set_visible(app)
-        self.box_cert.set_visible(app)
-        if app:
+        self.box_cert.set_visible(app or "console" in comp)
+        if app or "console" in comp:
             self.aggiorna_tls()
 
     def proxy_siti_lista(self):

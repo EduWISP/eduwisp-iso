@@ -3,7 +3,7 @@
 #
 # Primo avvio della ISO unica EduWISP: installa i componenti scelti nell'installatore.
 # Combinazioni valide (imposte da answers.py): Scuola e/o Famiglia (server app, sulla
-# stessa VM via multi-istanza, ADR-0036), oppure Proxy da solo, oppure Backup da solo.
+# stessa VM via multi-istanza, ADR-0036), oppure Proxy, Backup o Console, ognuno da solo.
 # Le risposte arrivano come extra-vars (-e @VARS.json): vedi first-boot/configure.sh.
 ---
 - name: Scuola (server applicativo)
@@ -99,6 +99,42 @@
   roles:
     - role: ansible-eduwisp
       when: "'family' in componenti"
+
+- name: Console dei server (ADR-0044)
+  hosts: all
+  become: true
+  force_handlers: true
+  vars:
+    eduwisp_instance: console
+    eduwisp_domains: "{{ [sito_console | default('')] }}"
+    eduwisp_console_instance: true
+    eduwisp_demo_data: false
+    eduwisp_host_setup: true
+    eduwisp_environment_notice: "{{ environment_notice | default('') }}"
+    eduwisp_admin_networks: "{{ admin_networks }}"
+    eduwisp_fail2ban_ignoreip: "{{ admin_networks }}"
+    eduwisp_ssh_port: "{{ ssh_port | int }}"
+    eduwisp_ssh_allow_users: [root]
+    eduwisp_ssh_admin_only: true
+    eduwisp_admin_only_ports: [9443]
+    eduwisp_admin_web_restricted: true
+    eduwisp_tls_certificate: "{{ tls_certificate | default('') }}"
+    eduwisp_tls_certificate_key: "{{ tls_certificate_key | default('') }}"
+    eduwisp_admin_user: "{{ admin_user }}"
+    eduwisp_admin_email: "{{ admin_email }}"
+    eduwisp_admin_password: "{{ admin_password }}"
+    # Solo rete locale: niente CrowdSec, niente notifiche push, niente app da distribuire.
+    # I server da gestire si aggiungono dopo, con eduwisp_console_server (vedi il manuale IT).
+    eduwisp_crowdsec_enabled: false
+    eduwisp_push: false
+    eduwisp_backup_enabled: false
+    eduwisp_proxy_only: false
+    eduwisp_android_dpc_apk: ""
+    eduwisp_android_student_app_apk: ""
+    eduwisp_android_dpc: {component_name: "", download_url: "", signature_checksum: ""}
+  roles:
+    - role: ansible-eduwisp
+      when: "'console' in componenti"
 
 - name: Proxy (bordo)
   hosts: all
