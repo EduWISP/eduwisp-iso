@@ -131,7 +131,7 @@ esposizione = leggi("esposizione")
 
 v = {
     "componenti": componenti,
-    "environment_notice": "Versione beta: solo dati di esempio, mai dati veri",
+    "environment_notice": "Versione di prova: solo dati di esempio, mai dati veri",
     "admin_networks": [leggi("amministrazione")],
     "ssh_port": int(leggi("porta") or 22),
     "exposure": esposizione or "pubblico",
