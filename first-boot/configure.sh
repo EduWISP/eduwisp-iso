@@ -20,7 +20,7 @@ ha school && ETICHETTA+="Scuola "
 ha family && ETICHETTA+="Famiglia "
 ha proxy && ETICHETTA+="Proxy "
 ha backup && ETICHETTA+="Backup "
-ha console && ETICHETTA+="Console "
+ha dashboard && ETICHETTA+="Dashboard "
 
 # Solo i nostri messaggi sulla schermata: niente righe del kernel né di systemd.
 dmesg -n 1 || true
@@ -60,7 +60,7 @@ SITO_FAMIGLIA=$(leggi sito_famiglia)
 # http01 / dns01 (Let's Encrypt). Il rinnovo lo gestisce poi il timer di certbot.
 CERTLOG=/var/log/eduwisp-install-cert.log
 PEM="" KEY="" METODO="" PRIMARIO="" ; declare -a ARGS_D=()
-if ha school || ha family || ha console; then
+if ha school || ha family || ha dashboard; then
   mkdir -p "$CERT"
   METODO=$(leggi tls_metodo); [ -n "$METODO" ] || METODO=autofirmato
   declare -a DOMS=()
@@ -143,7 +143,7 @@ if esposizione == "proxy":
     v["proxy_addresses"] = [leggi("proxy")]
 
 # Server applicativi (Scuola/Famiglia).
-if "school" in componenti or "family" in componenti or "console" in componenti:
+if "school" in componenti or "family" in componenti or "dashboard" in componenti:
     v["tls_certificate"] = pem or (cert + "/sito.pem")
     v["tls_certificate_key"] = key or (cert + "/sito.key")
 if "school" in componenti:
@@ -153,9 +153,9 @@ if "school" in componenti:
 if "family" in componenti:
     v["sito_famiglia"] = leggi("sito_famiglia") or leggi("sito")
 
-# Console dei server (ADR-0044): il suo nome è quello del server.
-if "console" in componenti:
-    v["sito_console"] = leggi("sito")
+# Dashboard dei server (ADR-0044): il suo nome è quello del server.
+if "dashboard" in componenti:
+    v["sito_dashboard"] = leggi("sito")
 
 # Proxy (bordo): i siti pubblicati con i rispettivi backend.
 if "proxy" in componenti:

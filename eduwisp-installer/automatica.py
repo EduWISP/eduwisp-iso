@@ -62,7 +62,7 @@ def da_cartella(cartella):
 
 DISPOSITIVO = ""
 REINSTALLA = False
-# Reinstallazione chiesta dalla console (ADR-0044): il server ha messo ISO e risposte in questa
+# Reinstallazione chiesta dalla dashboard (ADR-0044): il server ha messo ISO e risposte in questa
 # cartella della sua partizione di sistema e ha impostato un solo avvio con «eduwisp.reinstalla».
 CARTELLA_REINSTALLA = "eduwisp-reinstalla"
 
@@ -121,7 +121,7 @@ def cerca():
             # cui live-boot ha preso la ISO (già copiata in memoria con «toram») va liberata.
             REINSTALLA, DISPOSITIVO = True, ""
             subprocess.run(["umount", "-l", "/run/live/findiso"], capture_output=True)
-            return dati, f"{dev} ({nome}, reinstallazione chiesta dalla console)", ""
+            return dati, f"{dev} ({nome}, reinstallazione chiesta dalla dashboard)", ""
     for dev in volumi():
         punto = tempfile.mkdtemp(prefix="eduwisp-risposte-")
         try:

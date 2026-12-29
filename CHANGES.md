@@ -1,5 +1,9 @@
 # Changelog — eduwisp-iso
 
+## v1.3.2 — 2026-12-29
+
+- **La console diventa la «Dashboard dei server»**, anche nei nomi tecnici: componente `dashboard` nell'installatore e nelle risposte, piattaforma 1.0.24. La v1.3.1 non è stata provata né firmata: usare questa. / *The console becomes the “Server dashboard”; platform 1.0.24. v1.3.1 unsigned, use this one.*
+
 ## v1.3.1 — 2026-12-29
 
 - Console dei server: l'installazione dalla ISO non si ferma più al servizio web (la v1.3.0 non è firmata e non va usata). / *Server console: install from ISO fixed (v1.3.0 unsigned, do not use).*
