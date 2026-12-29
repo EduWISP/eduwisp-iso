@@ -1,5 +1,9 @@
 # Changelog — eduwisp-iso
 
+## Non rilasciato / Unreleased
+
+- Nuovo componente «Console dei server» (ADR-0044): da solo su una macchina dedicata, raggiungibile solo dalla rete locale, con certificato HTTPS come scuola e famiglia. Piattaforma 1.0.23.
+
 ## v1.2.9 — 2026-12-29
 
 - Ruolo con la piattaforma **1.0.22**: scuola ad albero al posto del portale classico (istituto, plessi, classi, famiglie), pannello del genitore ad albero, firma delle azioni dal telefono, registro a catena. / *Platform 1.0.22: school tree interface.*

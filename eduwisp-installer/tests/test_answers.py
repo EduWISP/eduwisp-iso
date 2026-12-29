@@ -198,3 +198,18 @@ def test_nome_del_sito_del_proxy_come_il_ruolo():
     sito = {"address": "10.0.0.19", "port": 8443, "domains": ["scuola.eduwisp.org"]}
     assert "nome del sito" in R.proxy_siti(dict(PROXY, rp_sites=json.dumps([dict(sito, name="demo-school")])))
     assert R.proxy_siti(dict(PROXY, rp_sites=json.dumps([dict(sito, name="demo_school")]))) == ""
+
+
+def test_console_da_sola():
+    import answers
+    assert answers.componenti({"componenti": "console"}) == ""
+    assert "dedicata" in answers.componenti({"componenti": "console school"})
+
+
+def test_console_certificato_e_cartelle():
+    import answers
+    import engine
+    assert answers.certificato({"componenti": "console", "tls_metodo": "http01", "acme_email": "a@b.it",
+                                "esposizione": "interna"})
+    assert "opt/console" in engine.cartelle(["console"])
+    assert "console" in engine.unita(["console"])
