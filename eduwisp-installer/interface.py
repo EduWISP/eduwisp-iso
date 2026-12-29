@@ -110,7 +110,7 @@ class Installatore(Gtk.Window):
         segno = GdkPixbuf.Pixbuf.new_from_file_at_scale(os.path.join(QUI, "eduwisp-mark.svg"), 84, 84, True)
         lato.pack_start(Gtk.Image(pixbuf=segno, halign=Gtk.Align.START), False, False, 0)
         lato.pack_start(etichetta("EduWISP", "marca"), False, False, 0)
-        lato.pack_start(etichetta("beta"), False, False, 0)
+        lato.pack_start(etichetta("in prova"), False, False, 0)
         self.voci = [etichetta(p) for p in self.PASSI]
         for i, v in enumerate(self.voci):
             lato.pack_start(v, False, False, 10 if i == 0 else 0)
@@ -158,7 +158,7 @@ class Installatore(Gtk.Window):
     def benvenuto(self, b):
         b.add(etichetta("Questo programma installa un server EduWISP."))
         b.add(etichetta("Ti servono: un indirizzo IP libero, un dominio e la connessione a Internet."))
-        b.add(etichetta("Versione beta: usa solo dati di esempio, mai dati veri di minori.", "avviso"))
+        b.add(etichetta("Versione di prova: usa solo dati di esempio, mai dati veri di minori.", "avviso"))
         # Risposte automatiche trovate ma non valide (ADR-0041): il perché, sopra a tutto.
         self.avviso_risposte = etichetta("", "errore")
         b.add(self.avviso_risposte)
