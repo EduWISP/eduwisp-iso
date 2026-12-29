@@ -1,5 +1,10 @@
 # Changelog — eduwisp-iso
 
+## v1.3.1 — 2026-12-29
+
+- Console dei server: l'installazione dalla ISO non si ferma più al servizio web (la v1.3.0 non è firmata e non va usata). / *Server console: install from ISO fixed (v1.3.0 unsigned, do not use).*
+- Console: tolte dai server tutte le sue chiavi vecchie, anche dopo una reinstallazione allo stesso indirizzo. / *Old console keys always removed.*
+
 ## v1.3.0 — 2026-12-29
 
 - Nuovo componente «Console dei server» (ADR-0044): da solo su una macchina dedicata, raggiungibile solo dalla rete locale, con certificato HTTPS come scuola e famiglia. Piattaforma 1.0.23. / *New «Server console» component, local network only.*
