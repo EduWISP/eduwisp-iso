@@ -108,6 +108,7 @@
     eduwisp_instance: console
     eduwisp_domains: "{{ [sito_console | default('')] }}"
     eduwisp_console_instance: true
+    eduwisp_demo_data: false
     eduwisp_host_setup: true
     eduwisp_environment_notice: "{{ environment_notice | default('') }}"
     eduwisp_admin_networks: "{{ admin_networks }}"
