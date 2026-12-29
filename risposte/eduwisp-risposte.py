@@ -268,7 +268,7 @@ def domande_password(c):
 def domande_macchina(nome, m):
     print(f"\n== Macchina «{nome}»")
     m["mac"] = domanda("MAC della scheda di rete (più di uno separati da spazio)", testo_lista(m.get("mac"))).split()
-    m["componenti"] = domanda("Componenti: school, family, proxy, backup o console", m.get("componenti", "school family"))
+    m["componenti"] = domanda("Componenti: school, family, proxy, backup o dashboard", m.get("componenti", "school family"))
     comp = m["componenti"].split()
     m["ip"] = domanda("Indirizzo IP con la maschera", m.get("ip", ""))
     if "proxy" in comp:

@@ -26,8 +26,8 @@ INSTALLA = "/run/live/medium/eduwisp/install"
 REGISTRO = "/var/log/eduwisp-installer.log"
 ALFABETO = "abcdefghjkmnpqrstuvwxyz23456789"  # senza caratteri che si confondono
 DATI = "/srv/dati"
-ISTANZE = ("school", "family", "console")  # istanze Django, nomi delle istanze (ADR-0036, ADR-0044)
-APP = {"school", "family", "console"}
+ISTANZE = ("school", "family", "dashboard")  # istanze Django, nomi delle istanze (ADR-0036, ADR-0044)
+APP = {"school", "family", "dashboard"}
 
 
 def _unici(seq):

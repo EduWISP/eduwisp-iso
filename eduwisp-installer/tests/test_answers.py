@@ -200,16 +200,16 @@ def test_nome_del_sito_del_proxy_come_il_ruolo():
     assert R.proxy_siti(dict(PROXY, rp_sites=json.dumps([dict(sito, name="demo_school")]))) == ""
 
 
-def test_console_da_sola():
+def test_dashboard_da_sola():
     import answers
-    assert answers.componenti({"componenti": "console"}) == ""
-    assert "dedicata" in answers.componenti({"componenti": "console school"})
+    assert answers.componenti({"componenti": "dashboard"}) == ""
+    assert "dedicata" in answers.componenti({"componenti": "dashboard school"})
 
 
-def test_console_certificato_e_cartelle():
+def test_dashboard_certificato_e_cartelle():
     import answers
     import engine
-    assert answers.certificato({"componenti": "console", "tls_metodo": "http01", "acme_email": "a@b.it",
+    assert answers.certificato({"componenti": "dashboard", "tls_metodo": "http01", "acme_email": "a@b.it",
                                 "esposizione": "interna"})
-    assert "opt/console" in engine.cartelle(["console"])
-    assert "console" in engine.unita(["console"])
+    assert "opt/dashboard" in engine.cartelle(["dashboard"])
+    assert "dashboard" in engine.unita(["dashboard"])
