@@ -26,7 +26,7 @@ ha dashboard && ETICHETTA+="Dashboard "
 dmesg -n 1 || true
 kill -s SIGRTMIN+21 1 || true
 clear 2>/dev/null || true
-echo "EduWISP ($ETICHETTA), versione beta: installazione in corso (circa 10 minuti)."
+echo "EduWISP ($ETICHETTA), versione di prova: installazione in corso (circa 10 minuti)."
 echo "Registro: $REGISTRO"
 
 for _ in $(seq 1 30); do curl -fsS --max-time 5 -o /dev/null https://github.com && break; sleep 4; done
@@ -148,7 +148,7 @@ if "school" in componenti or "family" in componenti or "dashboard" in componenti
     v["tls_certificate_key"] = key or (cert + "/sito.key")
 if "school" in componenti:
     v["sito_scuola"] = leggi("sito_scuola") or leggi("sito")
-    # Dati di esempio (liceo dimostrativo) solo in beta, con ambiente di prova dichiarato.
+    # Dati di esempio (liceo dimostrativo) solo nella versione di prova, con ambiente di prova dichiarato.
     v["demo_data"] = leggi("demo") == "sì"
 if "family" in componenti:
     v["sito_famiglia"] = leggi("sito_famiglia") or leggi("sito")
@@ -245,7 +245,7 @@ F
   fi
   cat > /etc/issue <<F
 
-EduWISP ($ETICHETTA) beta   server $SITO   IP $IP
+EduWISP ($ETICHETTA) in prova   server $SITO   IP $IP
 $(printf "%b" "$WEB")Solo dati di esempio. $CERTNOTA
 Credenziali e codice dei dati: /root/$NOMECRED.txt (copiale fuori dal server)
 Apertura dei dati all'avvio: $SBLOCCO

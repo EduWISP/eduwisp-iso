@@ -1,5 +1,9 @@
 # Changelog — eduwisp-iso
 
+## v1.3.3 — 2026-12-29
+
+- «In prova» al posto di «beta» nell'installatore, nel menu di avvio e nei messaggi del primo avvio. / *“Testing” instead of “beta” in the installer and boot menu.*
+
 ## v1.3.2 — 2026-12-29
 
 - **La console diventa la «Dashboard dei server»**, anche nei nomi tecnici: componente `dashboard` nell'installatore e nelle risposte, piattaforma 1.0.24. La v1.3.1 non è stata provata né firmata: usare questa. / *The console becomes the “Server dashboard”; platform 1.0.24. v1.3.1 unsigned, use this one.*
