@@ -235,3 +235,17 @@ def test_iso_delle_risposte_in_python():
     radice = img[20 * 2048:21 * 2048]
     assert b"EDUWISP.JSON;1" in radice
     assert contenuto in img
+
+
+def test_modo_reinstalla_solo_con_la_parola_intera():
+    m = A
+    assert m.modo_reinstalla("BOOT_IMAGE=/live/vmlinuz boot=live eduwisp.installer eduwisp.reinstalla toram")
+    assert not m.modo_reinstalla("boot=live eduwisp.installer")
+    assert not m.modo_reinstalla("boot=live eduwisp.reinstallaX")
+
+
+def test_risposte_della_reinstallazione_dalla_cartella(tmp_path):
+    (tmp_path / A.CARTELLA_REINSTALLA).mkdir()
+    (tmp_path / A.CARTELLA_REINSTALLA / "eduwisp.json").write_text(json.dumps(BASE))
+    dati, nome = A.da_cartella(str(tmp_path / A.CARTELLA_REINSTALLA))
+    assert nome == "eduwisp.json" and dati["sito"] == "backup.example.org"

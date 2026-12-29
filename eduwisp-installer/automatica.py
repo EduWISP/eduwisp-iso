@@ -61,11 +61,67 @@ def da_cartella(cartella):
 
 
 DISPOSITIVO = ""
+REINSTALLA = False
+# Reinstallazione chiesta dalla console (ADR-0044): il server ha messo ISO e risposte in questa
+# cartella della sua partizione di sistema e ha impostato un solo avvio con «eduwisp.reinstalla».
+CARTELLA_REINSTALLA = "eduwisp-reinstalla"
+
+
+def modo_reinstalla(cmdline):
+    return "eduwisp.reinstalla" in cmdline.split()
+
+
+def partizioni_ext4():
+    try:
+        uscita = subprocess.run(["lsblk", "-rpno", "PATH,FSTYPE"], capture_output=True, text=True,
+                                check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return []
+    return [r.split()[0] for r in uscita.splitlines() if len(r.split()) == 2 and r.split()[1] == "ext4"]
+
+
+def _cerca_in(dispositivi, sottocartella=""):
+    """(dati, dispositivo, nome del file, errore) dal primo dispositivo con un file di risposte."""
+    for dev in dispositivi:
+        punto = tempfile.mkdtemp(prefix="eduwisp-risposte-")
+        try:
+            r = subprocess.run(["mount", "-o", "ro", dev, punto], capture_output=True, text=True)
+            if r.returncode:
+                continue
+            try:
+                dati, nome = da_cartella(os.path.join(punto, sottocartella))
+            except ValueError as e:
+                return None, dev, "", str(e)
+            finally:
+                subprocess.run(["umount", punto], capture_output=True)
+            if dati is not None:
+                return dati, dev, nome, ""
+        finally:
+            try:
+                os.rmdir(punto)
+            except OSError:
+                pass
+    return None, "", "", ""
 
 
 def cerca():
     """(dati, origine, errore). Nessun volume: (None, "", ""). Il volume trovato resta in DISPOSITIVO."""
-    global DISPOSITIVO
+    global DISPOSITIVO, REINSTALLA
+    try:
+        with open("/proc/cmdline") as f:
+            cmdline = f.read()
+    except OSError:
+        cmdline = ""
+    if modo_reinstalla(cmdline):
+        dati, dev, nome, errore = _cerca_in(partizioni_ext4(), CARTELLA_REINSTALLA)
+        if errore:
+            return None, dev, errore
+        if dati is not None:
+            # Il disco sta per essere cancellato: niente credenziali salvate lì, e la partizione da
+            # cui live-boot ha preso la ISO (già copiata in memoria con «toram») va liberata.
+            REINSTALLA, DISPOSITIVO = True, ""
+            subprocess.run(["umount", "-l", "/run/live/findiso"], capture_output=True)
+            return dati, f"{dev} ({nome}, reinstallazione chiesta dalla console)", ""
     for dev in volumi():
         punto = tempfile.mkdtemp(prefix="eduwisp-risposte-")
         try:

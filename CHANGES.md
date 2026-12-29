@@ -2,6 +2,7 @@
 
 ## Non rilasciato / Unreleased
 
+- Installatore: con `eduwisp.reinstalla` all'avvio legge le risposte da `/eduwisp-reinstalla` sul disco del server (reinstallazione chiesta dalla console, ADR-0044) e non applica la protezione dal giro infinito, perché l'avvio è uno solo. / *Installer: answers from disk for console reinstall.*
 ## v1.2.8 — 2026-12-28
 
 - Ruolo con la piattaforma **1.0.11**: segnalazioni di bullismo e sui docenti, tasto SOS a scuola con planimetrie e beacon, pannello web del genitore ad albero, blocco della pubblicità, gli APK delle app ricopiati a ogni aggiornamento. / *Platform 1.0.11: reports, school SOS with floor plans and beacons, tree-style parent web panel, ad blocking, APKs copied on every upgrade.*
