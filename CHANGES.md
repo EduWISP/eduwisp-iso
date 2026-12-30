@@ -2,6 +2,7 @@
 
 ## Non rilasciato / Unreleased
 
+- Pannello di gestione (porta 9443) in italiano e inglese: lingua del browser o scelta in fondo alla pagina (cookie `eduwisp-lingua`), una per richiesta. Tolte le conferme `onsubmit`, che la CSP del pannello bloccava comunque. / *Management panel in Italian and English.*
 - Installatore in italiano e inglese (ADR-0049): menu «Lingua / Language» nella prima pagina; i testi stanno nel catalogo `eduwisp-iso` di eduwisp-locales, alla versione scritta nel file `LOCALES`. / *Installer in Italian and English.*
 
 ## v1.3.3 — 2026-12-29

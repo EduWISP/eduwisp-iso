@@ -15,6 +15,7 @@ Usa solo la libreria standard di Python: meno codice di terzi da verificare.
 """
 
 import base64
+import gettext
 import getpass
 import hashlib
 import hmac
@@ -79,6 +80,38 @@ INTESTAZIONI = {
 }
 
 
+# --- lingue (ADR-0049): una per richiesta, il server serve più richieste insieme ------------
+LINGUE = (("it", "Italiano"), ("en", "English"))
+_TRADUZIONI = {c: gettext.translation("eduwisp-iso", os.path.join(QUI, "locale"), languages=[c], fallback=True)
+               for c, _nome in LINGUE}
+_RICHIESTA = threading.local()
+
+
+def _(testo):
+    return _TRADUZIONI.get(lingua(), _TRADUZIONI["it"]).gettext(testo)
+
+
+def N_(testo):
+    """Segna un testo da tradurre più tardi, quando si mostra."""
+    return testo
+
+
+def lingua():
+    return getattr(_RICHIESTA, "lingua", "it")
+
+
+def scegli_lingua(scelta, accept_language):
+    """La lingua scelta col cookie, altrimenti la prima del browser che conosciamo, altrimenti l'italiano."""
+    codici = dict(LINGUE)
+    if scelta in codici:
+        return scelta
+    for parte in (accept_language or "").split(","):
+        codice = parte.split(";")[0].strip().lower()[:2]
+        if codice in codici:
+            return codice
+    return "it"
+
+
 # --- password e TOTP (RFC 6238), provati nei test --------------------------------------------
 def impronta_password(password, sale=None, n=2 ** 15, r=8, p=1):
     sale = sale or secrets.token_bytes(16)
@@ -88,7 +121,7 @@ def impronta_password(password, sale=None, n=2 ** 15, r=8, p=1):
 
 def password_giusta(password, impronta):
     try:
-        _, n, r, p, sale, h = impronta.split("$")
+        _schema, n, r, p, sale, h = impronta.split("$")
         prova = impronta_password(password, base64.b64decode(sale), int(n), int(r), int(p))
     except (ValueError, TypeError):
         return False
@@ -183,7 +216,7 @@ def durata(secondi):
     g, resto = divmod(int(secondi), 86400)
     o, resto = divmod(resto, 3600)
     m = resto // 60
-    return (f"{g} g " if g else "") + (f"{o} h " if o or g else "") + f"{m} min"
+    return (_("{n} g").format(n=g) + " " if g else "") + (f"{o} h " if o or g else "") + f"{m} min"
 
 
 def montato(punto):
@@ -203,7 +236,7 @@ def disco(punto):
 def memoria():
     valori = {}
     for riga in leggi("/proc/meminfo").splitlines():
-        k, _, v = riga.partition(":")
+        k, _sep, v = riga.partition(":")
         if v.strip().endswith("kB"):
             valori[k] = int(v.split()[0]) * 1024
     return valori.get("MemTotal", 0), valori.get("MemAvailable", 0)
@@ -214,10 +247,10 @@ def secure_boot():
         if nome.startswith("SecureBoot-"):
             try:
                 with open("/sys/firmware/efi/efivars/" + nome, "rb") as f:
-                    return "attivo" if f.read()[-1:] == b"\x01" else "spento"
+                    return N_("attivo") if f.read()[-1:] == b"\x01" else N_("spento")
             except OSError:
-                return "sconosciuto"
-    return "avvio BIOS" if not os.path.isdir("/sys/firmware/efi") else "spento"
+                return N_("sconosciuto")
+    return N_("avvio BIOS") if not os.path.isdir("/sys/firmware/efi") else N_("spento")
 
 
 def proprieta(*unita, campi):
@@ -230,7 +263,7 @@ def proprieta(*unita, campi):
                 risultato[attuale["Id"]] = attuale
             attuale = {}
             continue
-        k, _, v = riga.partition("=")
+        k, _sep, v = riga.partition("=")
         attuale[k] = v
     return risultato
 
@@ -341,7 +374,7 @@ def stato(conf):
         "carico": " ".join(leggi("/proc/loadavg").split()[:3]),
         "memoria": (totale - disponibile, totale),
         "secure_boot": secure_boot(),
-        "tpm": "presente" if leggi("/sys/class/tpm/tpm0/tpm_version_major").strip() == "2" else "assente",
+        "tpm": N_("presente") if leggi("/sys/class/tpm/tpm0/tpm_version_major").strip() == "2" else N_("assente"),
         "cifrati": cifrati,
         "dati_aperti": dati_aperti,
         "nota_dati": nota_dati,
@@ -376,60 +409,62 @@ def siti_proxy():
 
 def pagina(titolo, corpo, utente="", attivo=""):
     testa = (f'<form method="post" action="/esci" class="esci"><input type="hidden" name="csrf" value="{{csrf}}">'
-             f'<span>{e(utente)}</span><button>Esci</button></form>') if utente else ""
+             f'<span>{e(utente)}</span><button>{_("Esci")}</button></form>') if utente else ""
     schede = ""
     if utente:
-        voci = [("/", "Stato", "stato")]
+        voci = [("/", _("Stato"), "stato")]
         if os.path.exists(SITI_PROXY):
-            voci.append(("/proxy", "Proxy", "proxy"))
-        voci.append(("/certificato", "Certificato", "certificato"))
-        voci.append(("/sicurezza", "Sicurezza", "sicurezza"))
+            voci.append(("/proxy", _("Proxy"), "proxy"))
+        voci.append(("/certificato", _("Certificato"), "certificato"))
+        voci.append(("/sicurezza", _("Sicurezza"), "sicurezza"))
         schede = '<nav class="schede">' + "".join(
             f'<a href="{h}"{" class=\"qui\"" if k == attivo else ""}>{e(t)}</a>' for h, t, k in voci) + "</nav>"
+    lingue = " · ".join(e(n) if c == lingua() else f'<a href="/lingua?l={c}" lang="{c}">{e(n)}</a>' for c, n in LINGUE)
     return f"""<!doctype html>
-<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(titolo)} · EduWISP gestione</title><link rel="stylesheet" href="/style.css"></head>
-<body><header><img src="/logo.svg" alt="" width="32" height="32"><strong>EduWISP</strong><span class="sotto">gestione</span>{testa}</header>
+<html lang="{lingua()}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(titolo)} · EduWISP {_("gestione")}</title><link rel="stylesheet" href="/style.css"></head>
+<body><header><img src="/logo.svg" alt="" width="32" height="32"><strong>EduWISP</strong><span class="sotto">{_("gestione")}</span>{testa}</header>
 {schede}
-<main>{corpo}</main><footer>Pannello raggiungibile solo dalla rete di gestione. Ogni accesso è registrato.</footer></body></html>"""
+<main>{corpo}</main><footer>{_("Pannello raggiungibile solo dalla rete di gestione. Ogni accesso è registrato.")}
+<nav class="lingue" aria-label="Lingua / Language">{lingue}</nav></footer></body></html>"""
 
 
 def pagina_accesso(errore="", messaggio=""):
     avviso = (f'<p class="errore" role="alert">{e(errore)}</p>' if errore else "") + \
         (f'<p class="fatto" role="status">{e(messaggio)}</p>' if messaggio else "")
-    return pagina("Accesso", f"""<section class="accesso"><h1>Accesso</h1>{avviso}
+    return pagina(_("Accesso"), f"""<section class="accesso"><h1>{_("Accesso")}</h1>{avviso}
 <form method="post" action="/accesso" autocomplete="off">
 <input type="hidden" name="csrf" value="{{csrf}}">
-<label>Utente<input name="utente" required autocomplete="username" autocapitalize="none" spellcheck="false" autofocus></label>
-<label>Password<input name="password" type="password" required autocomplete="current-password"></label>
-<label>Codice OTP (app Authenticator)<input name="codice" inputmode="numeric" pattern="[0-9]{{6}}" maxlength="6" autocomplete="one-time-code"></label>
-<p class="nota">Utente <code>admin</code> e la password di root scelta nell'installatore. Il codice serve solo se hai attivato l'app di autenticazione; altrimenti lascialo vuoto.</p>
-<button>Entra</button></form></section>""")
+<label>{_("Utente")}<input name="utente" required autocomplete="username" autocapitalize="none" spellcheck="false" autofocus></label>
+<label>{_("Password")}<input name="password" type="password" required autocomplete="current-password"></label>
+<label>{_("Codice OTP (app Authenticator)")}<input name="codice" inputmode="numeric" pattern="[0-9]{{6}}" maxlength="6" autocomplete="one-time-code"></label>
+<p class="nota">{_("Utente <code>admin</code> e la password di root scelta nell'installatore. Il codice serve solo se hai attivato l'app di autenticazione; altrimenti lascialo vuoto.")}</p>
+<button>{_("Entra")}</button></form></section>""")
 
 
 def pagina_sicurezza(attivo, segreto, utente, messaggio="", errore=""):
     avviso = (f'<p class="errore" role="alert">{e(errore)}</p>' if errore else "") + \
         (f'<p class="fatto" role="status">{e(messaggio)}</p>' if messaggio else "")
     if attivo:
-        corpo = """<p>La verifica in due passaggi (app di autenticazione) è <strong>attiva</strong>: ad ogni accesso chiede anche il codice dell'app.</p>
-<form method="post" action="/sicurezza" onsubmit="return confirm('Disattivare la verifica in due passaggi?')">
-<input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="azione" value="disattiva">
-<button class="pericolo">Disattiva la verifica in due passaggi</button></form>"""
+        corpo = f"""<p>{_("La verifica in due passaggi (app di autenticazione) è <strong>attiva</strong>: ad ogni accesso chiede anche il codice dell'app.")}</p>
+<form method="post" action="/sicurezza">
+<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="azione" value="disattiva">
+<button class="pericolo">{_("Disattiva la verifica in due passaggi")}</button></form>"""
     elif segreto:
-        corpo = f"""<p>Inquadra il QR con l'app (Aegis, FreeOTP, Google Authenticator…):</p>
+        corpo = f"""<p>{_("Inquadra il QR con l'app (Aegis, FreeOTP, Google Authenticator…):")}</p>
 <img src="/qr.svg" alt="QR per l'app di autenticazione" class="qr" width="220" height="220">
-<p class="nota">Oppure inserisci a mano la chiave: <code>{e(segreto)}</code></p>
+<p class="nota">{_("Oppure inserisci a mano la chiave:")} <code>{e(segreto)}</code></p>
 <form method="post" action="/sicurezza" autocomplete="off">
 <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="azione" value="conferma">
-<label>Codice OTP (le 6 cifre dell'app)<input name="codice" inputmode="numeric" pattern="[0-9]{{6}}" maxlength="6" required autocomplete="one-time-code"></label>
-<button>Attiva la verifica in due passaggi</button></form>"""
+<label>{_("Codice OTP (le 6 cifre dell'app)")}<input name="codice" inputmode="numeric" pattern="[0-9]{{6}}" maxlength="6" required autocomplete="one-time-code"></label>
+<button>{_("Attiva la verifica in due passaggi")}</button></form>"""
     else:
-        corpo = """<p>La verifica in due passaggi è <strong>facoltativa</strong> e ora <strong>non è attiva</strong>: entri con utente e password.</p>
-<p>Attivala per chiedere anche un codice dell'app di autenticazione ad ogni accesso: consigliato, perché il pannello ha accesso completo al server.</p>
+        corpo = f"""<p>{_("La verifica in due passaggi è <strong>facoltativa</strong> e ora <strong>non è attiva</strong>: entri con utente e password.")}</p>
+<p>{_("Attivala per chiedere anche un codice dell'app di autenticazione ad ogni accesso: consigliato, perché il pannello ha accesso completo al server.")}</p>
 <form method="post" action="/sicurezza">
-<input type="hidden" name="csrf" value="{csrf}"><input type="hidden" name="azione" value="avvia">
-<button>Attiva la verifica in due passaggi</button></form>"""
-    return pagina("Sicurezza", f'<section class="accesso larga"><h1>Sicurezza</h1>{avviso}{corpo}</section>', utente, "sicurezza")
+<input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="azione" value="avvia">
+<button>{_("Attiva la verifica in due passaggi")}</button></form>"""
+    return pagina(_("Sicurezza"), f'<section class="accesso larga"><h1>{_("Sicurezza")}</h1>{avviso}{corpo}</section>', utente, "sicurezza")
 
 
 def qr_svg(testo):
@@ -439,11 +474,11 @@ def qr_svg(testo):
         return b""
 
 
-AVVIO = {"enabled": "parte all'avvio", "disabled": "manuale", "static": "su richiesta", "masked": "bloccato",
-         "enabled-runtime": "parte all'avvio", "indirect": "su richiesta", "generated": "automatico", "alias": "alias"}
+AVVIO = {"enabled": N_("parte all'avvio"), "disabled": N_("manuale"), "static": N_("su richiesta"), "masked": N_("bloccato"),
+         "enabled-runtime": N_("parte all'avvio"), "indirect": N_("su richiesta"), "generated": N_("automatico"), "alias": N_("alias")}
 
 
-NOMI_DISCHI = {"/": "Sistema", "/srv/dati": "Dati cifrati", ARCHIVI: "Archivi"}
+NOMI_DISCHI = {"/": N_("Sistema"), "/srv/dati": N_("Dati cifrati"), ARCHIVI: N_("Archivi")}
 
 
 def badge(buono, testo, avviso=False):
@@ -454,126 +489,126 @@ def badge(buono, testo, avviso=False):
 def pagina_stato(s, utente):
     usata, totale = s["memoria"]
     righe_servizi = "".join(
-        f"<tr><td>{e(v['nome'])}</td><td>{badge(v['attivo'] == 'active', 'attivo' if v['attivo'] == 'active' else v['attivo'], v['attivo'] in ('activating', 'inactive') and v['nome'] == 'eduwisp-data')}</td>"
-        f"<td>{e(AVVIO.get(v['abilitato'], v['abilitato']))}</td></tr>" for v in s["servizi"])
+        f"<tr><td>{e(v['nome'])}</td><td>{badge(v['attivo'] == 'active', _('attivo') if v['attivo'] == 'active' else v['attivo'], v['attivo'] in ('activating', 'inactive') and v['nome'] == 'eduwisp-data')}</td>"
+        f"<td>{e(_(AVVIO[v['abilitato']]) if v['abilitato'] in AVVIO else v['abilitato'])}</td></tr>" for v in s["servizi"])
     dischi = "".join(
-        f"<tr><td>{e(NOMI_DISCHI.get(d['punto'], d['punto']))} <code>{e(d['punto'])}</code></td>"
-        f"<td>{dimensione(d['usato'])} di {dimensione(d['totale'])}</td>"
-        f"<td>{badge(d['libero'] > d['totale'] * 0.15, dimensione(d['libero']) + ' liberi', d['libero'] > d['totale'] * 0.05)}</td></tr>"
+        f"<tr><td>{e(_(NOMI_DISCHI[d['punto']]) if d['punto'] in NOMI_DISCHI else d['punto'])} <code>{e(d['punto'])}</code></td>"
+        f"<td>{_('{usato} di {totale}').format(usato=dimensione(d['usato']), totale=dimensione(d['totale']))}</td>"
+        f"<td>{badge(d['libero'] > d['totale'] * 0.15, _('{spazio} liberi').format(spazio=dimensione(d['libero'])), d['libero'] > d['totale'] * 0.05)}</td></tr>"
         for d in s["dischi"])
     b = s["backup"]
     if b is None:
-        testo_backup = "<p>Backup non configurato.</p>"
+        testo_backup = "<p>" + _("Backup non configurato.") + "</p>"
     else:
         if b["in_corso"]:
-            ultimo = badge(True, "in corso")
+            ultimo = badge(True, _("in corso"))
         elif not b["fine"]:
-            ultimo = badge(False, "nessuno dall'accensione del server", True)
+            ultimo = badge(False, _("nessuno dall'accensione del server"), True)
         elif b["esito"] == "success" and b["codice"] in ("0", ""):
-            ultimo = f"{badge(True, 'riuscito')} {e(b['fine'])}"
+            ultimo = f"{badge(True, _('riuscito'))} {e(b['fine'])}"
         else:
-            ultimo = f"{badge(False, 'NON riuscito')} {e(b['fine'])} ({e(b['esito'])})"
-        testo_backup = (f"<p>Ultimo: {ultimo}</p><p>Ultimo avvio programmato: {e(b['ultimo_avvio'] or '—')}</p>"
-                        f"<p>Prossimo: {e(b['prossimo'] or '—')}</p>")
+            ultimo = f"{badge(False, _('NON riuscito'))} {e(b['fine'])} ({e(b['esito'])})"
+        testo_backup = (f"<p>{_('Ultimo:')} {ultimo}</p><p>{_('Ultimo avvio programmato:')} {e(b['ultimo_avvio'] or '—')}</p>"
+                        f"<p>{_('Prossimo:')} {e(b['prossimo'] or '—')}</p>")
     c = s["certificato"]
     if c is None:
-        testo_cert = f"<p>{badge(False, 'non leggibile')} nginx non risponde sulla porta 443.</p>"
+        testo_cert = f"<p>{badge(False, _('non leggibile'))} {_('nginx non risponde sulla porta 443.')}</p>"
     else:
         buono = not c["autofirmato"] and (c["giorni"] or 0) > 14
-        etichetta = "autofirmato" if c["autofirmato"] else f"scade tra {c['giorni']} giorni"
+        etichetta = _("autofirmato") if c["autofirmato"] else _("scade tra {n} giorni").format(n=c["giorni"])
         testo_cert = (f"<p>{badge(buono, etichetta, (c['giorni'] or 0) > 0)}</p>"
-                      f"<p>Emesso da: {e(c['emittente'])}<br>Scadenza: {e(c['scadenza'])}</p>")
+                      f"<p>{_('Emesso da:')} {e(c['emittente'])}<br>{_('Scadenza:')} {e(c['scadenza'])}</p>")
     a = s["aggiornamenti"]
-    testo_agg = (f"<p>{badge(a['totale'] == 0, str(a['totale']) + ' in attesa', a['sicurezza'] == 0)}"
-                 f" di cui di sicurezza: {a['sicurezza']}</p>"
-                 + (f"<p>{badge(False, 'serve un riavvio', True)}</p>" if a["riavvio"] else ""))
-    falliti = ("<p>" + badge(True, "nessuno") + "</p>") if not s["falliti"] else \
+    testo_agg = (f"<p>{badge(a['totale'] == 0, _('{n} in attesa').format(n=a['totale']), a['sicurezza'] == 0)}"
+                 f" {_('di cui di sicurezza:')} {a['sicurezza']}</p>"
+                 + (f"<p>{badge(False, _('serve un riavvio'), True)}</p>" if a["riavvio"] else ""))
+    falliti = ("<p>" + badge(True, _("nessuno")) + "</p>") if not s["falliti"] else \
         "<ul>" + "".join(f"<li>{badge(False, f)}</li>" for f in s["falliti"]) + "</ul>"
     sezione_dati = ""
     if s.get("cifrati", True):
-        sezione_dati = (f"<section><h2>Dati cifrati</h2><p>{badge(s['dati_aperti'], 'aperti' if s['dati_aperti'] else 'CHIUSI')}</p>"
+        sezione_dati = (f"<section><h2>{_('Dati cifrati')}</h2><p>{badge(s['dati_aperti'], _('aperti') if s['dati_aperti'] else _('CHIUSI'))}</p>"
                         f"<p>{e(s['nota_dati'])}</p>"
-                        + ("" if s["dati_aperti"] else "<p>Per aprirli: <code>eduwisp-data</code> via SSH, con il codice dei dati.</p>")
+                        + ("" if s["dati_aperti"] else "<p>" + _("Per aprirli: <code>eduwisp-data</code> via SSH, con il codice dei dati.") + "</p>")
                         + "</section>")
     sezione_archivi = ""
     a_ = s.get("archivi")
     if a_ is not None:
         righe = "".join(f"<tr><td>{e(x['nome'])}</td><td><code>{e(x['indirizzo'])}</code></td><td>{e(x['quota'])}</td></tr>"
-                        for x in a_["server"]) or "<tr><td>Nessun server autorizzato: <code>eduwisp-backup-server aggiungi</code></td></tr>"
-        sezione_archivi = (f"<section><h2>Archivi</h2><p>{badge(a_['montato'], 'disco degli archivi montato' if a_['montato'] else 'disco degli archivi NON montato')}</p>"
-                           f"<table>{righe}</table><p class=\"nota\">Gli archivi sono cifrati dai server: qui non si possono leggere.</p></section>")
+                        for x in a_["server"]) or "<tr><td>" + _("Nessun server autorizzato: <code>eduwisp-backup-server aggiungi</code>") + "</td></tr>"
+        sezione_archivi = (f"<section><h2>{_('Archivi')}</h2><p>{badge(a_['montato'], _('disco degli archivi montato') if a_['montato'] else _('disco degli archivi NON montato'))}</p>"
+                           f"<table>{righe}</table><p class=\"nota\">{_('Gli archivi sono cifrati dai server: qui non si possono leggere.')}</p></section>")
     corpo = f"""<h1>{e(s['nome'])}</h1>
-<p class="sotto">{e(' · '.join(s['indirizzi']) or 'indirizzi non leggibili')} · <a href="/">Aggiorna</a></p>
+<p class="sotto">{e(' · '.join(s['indirizzi']) or _('indirizzi non leggibili'))} · <a href="/">{_("Aggiorna")}</a></p>
 <div class="griglia">
 {sezione_dati}
-<section><h2>Sistema</h2><table>
-<tr><td>Sistema</td><td>{e(s['sistema'])}</td></tr><tr><td>Kernel</td><td>{e(s['kernel'])}</td></tr>
-<tr><td>Acceso da</td><td>{e(s['acceso_da'])}</td></tr><tr><td>Carico</td><td>{e(s['carico'])}</td></tr>
-<tr><td>Memoria</td><td>{dimensione(usata)} di {dimensione(totale)}</td></tr>
-<tr><td>Secure Boot</td><td>{badge(s['secure_boot'] == 'attivo', s['secure_boot'], True)}</td></tr>
-<tr><td>TPM 2.0</td><td>{e(s['tpm'])}</td></tr></table></section>
-<section><h2>Dischi</h2><table>{dischi}</table></section>
-{sezione_archivi}{'' if b is None else f'<section><h2>Backup</h2>{testo_backup}</section>'}
-{'' if not s.get('con_sito', True) else f'<section><h2>Certificato del sito</h2>{testo_cert}</section>'}
-<section><h2>Aggiornamenti</h2>{testo_agg}</section>
-<section><h2>Servizi</h2><table>{righe_servizi}</table></section>
-<section><h2>Unità con errori</h2>{falliti}</section>
+<section><h2>{_("Sistema")}</h2><table>
+<tr><td>{_("Sistema")}</td><td>{e(s['sistema'])}</td></tr><tr><td>Kernel</td><td>{e(s['kernel'])}</td></tr>
+<tr><td>{_("Acceso da")}</td><td>{e(s['acceso_da'])}</td></tr><tr><td>{_("Carico")}</td><td>{e(s['carico'])}</td></tr>
+<tr><td>{_("Memoria")}</td><td>{_("{usato} di {totale}").format(usato=dimensione(usata), totale=dimensione(totale))}</td></tr>
+<tr><td>{_("Secure Boot")}</td><td>{badge(s['secure_boot'] == 'attivo', _(s['secure_boot']), True)}</td></tr>
+<tr><td>TPM 2.0</td><td>{e(_(s['tpm']))}</td></tr></table></section>
+<section><h2>{_("Dischi")}</h2><table>{dischi}</table></section>
+{sezione_archivi}{'' if b is None else f'<section><h2>{_("Backup")}</h2>{testo_backup}</section>'}
+{'' if not s.get('con_sito', True) else f'<section><h2>{_("Certificato del sito")}</h2>{testo_cert}</section>'}
+<section><h2>{_("Aggiornamenti")}</h2>{testo_agg}</section>
+<section><h2>{_("Servizi")}</h2><table>{righe_servizi}</table></section>
+<section><h2>{_("Unità con errori")}</h2>{falliti}</section>
 </div>"""
-    return pagina("Stato", corpo, utente, attivo="stato")
+    return pagina(_("Stato"), corpo, utente, attivo="stato")
 
 
 def pagina_certificato(info, con_sito, utente, messaggio="", errore=""):
     avviso = (f'<p class="errore" role="alert">{e(errore)}</p>' if errore else "") + \
         (f'<p class="fatto" role="status">{e(messaggio)}</p>' if messaggio else "")
     if not con_sito:
-        corpo = f'<h1>Certificato</h1>{avviso}<section><p>Questo server non pubblica un sito, quindi non ha un certificato HTTPS.</p></section>'
-        return pagina("Certificato", corpo, utente, attivo="certificato")
+        corpo = f'<h1>{_("Certificato")}</h1>{avviso}<section><p>{_("Questo server non pubblica un sito, quindi non ha un certificato HTTPS.")}</p></section>'
+        return pagina(_("Certificato"), corpo, utente, attivo="certificato")
     if info is None:
-        stato_cert = '<p>Impossibile leggere il certificato attuale (nginx non risponde sulla 443).</p>'
+        stato_cert = '<p>' + _("Impossibile leggere il certificato attuale (nginx non risponde sulla 443).") + '</p>'
     else:
         buono = not info["autofirmato"] and (info["giorni"] or 0) > 14
-        et = "autofirmato" if info["autofirmato"] else f"scade tra {info['giorni']} giorni"
+        et = _("autofirmato") if info["autofirmato"] else _("scade tra {n} giorni").format(n=info["giorni"])
         stato_cert = (f'<p>{badge(buono, et, (info["giorni"] or 0) > 0)}</p>'
-                      f'<table><tr><td>Emesso da</td><td>{e(info["emittente"])}</td></tr>'
-                      f'<tr><td>Scadenza</td><td>{e(info["scadenza"])}</td></tr></table>')
-    creds = "impostate" if os.path.exists(DNS_INI) else "non impostate"
+                      f'<table><tr><td>{_("Emesso da")}</td><td>{e(info["emittente"])}</td></tr>'
+                      f'<tr><td>{_("Scadenza")}</td><td>{e(info["scadenza"])}</td></tr></table>')
+    creds = _("impostate") if os.path.exists(DNS_INI) else _("non impostate")
     opzioni = "".join(f'<option value="{e(x)}">{e(x)}</option>' for x in PROVIDER_DNS)
-    corpo = f"""<h1>Certificato del sito</h1>{avviso}
-<section><h2>Attuale</h2>{stato_cert}</section>
-<section><h2>Carica un certificato</h2>
+    corpo = f"""<h1>{_("Certificato del sito")}</h1>{avviso}
+<section><h2>{_("Attuale")}</h2>{stato_cert}</section>
+<section><h2>{_("Carica un certificato")}</h2>
 <form method="post" action="/certificato" autocomplete="off">
 <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="metodo" value="carica">
-<label>Certificato completo (catena, PEM)<textarea name="cert" rows="6" spellcheck="false"></textarea></label>
-<label>Chiave privata (PEM)<textarea name="key" rows="6" spellcheck="false"></textarea></label>
-<button>Carica e attiva</button></form></section>
-<section><h2>Let's Encrypt</h2>
+<label>{_("Certificato completo (catena, PEM)")}<textarea name="cert" rows="6" spellcheck="false"></textarea></label>
+<label>{_("Chiave privata (PEM)")}<textarea name="key" rows="6" spellcheck="false"></textarea></label>
+<button>{_("Carica e attiva")}</button></form></section>
+<section><h2>{_("Let's Encrypt")}</h2>
 <form method="post" action="/certificato" autocomplete="off">
 <input type="hidden" name="csrf" value="{{csrf}}">
-<label>Email per gli avvisi di scadenza<input name="email" type="email" required></label>
-<fieldset><legend>Verifica</legend>
-<label><input type="radio" name="metodo" value="http01" checked> HTTP (porta 80, server raggiungibile da Internet)</label>
-<label><input type="radio" name="metodo" value="dns01"> DNS (anche dietro proxy/NAT, o wildcard)</label></fieldset>
-<label>Provider DNS<select name="provider">{opzioni}</select></label>
-<label>Credenziali del provider, come le vuole certbot (una per riga)<textarea name="credenziali" rows="5" spellcheck="false"></textarea></label>
-<p class="nota">Credenziali DNS attuali: <strong>{creds}</strong>. Lasciale vuote per tenere quelle gia salvate. Valgono solo per la verifica DNS.</p>
-<button>Ordina / Rinnova ora</button></form></section>
-<section><h2>Rinnovo</h2>
+<label>{_("Email per gli avvisi di scadenza")}<input name="email" type="email" required></label>
+<fieldset><legend>{_("Verifica")}</legend>
+<label><input type="radio" name="metodo" value="http01" checked> {_("HTTP (porta 80, server raggiungibile da Internet)")}</label>
+<label><input type="radio" name="metodo" value="dns01"> {_("DNS (anche dietro proxy/NAT, o wildcard)")}</label></fieldset>
+<label>{_("Provider DNS")}<select name="provider">{opzioni}</select></label>
+<label>{_("Credenziali del provider, come le vuole certbot (una per riga)")}<textarea name="credenziali" rows="5" spellcheck="false"></textarea></label>
+<p class="nota">{_("Credenziali DNS attuali: <strong>{stato}</strong>. Lasciale vuote per tenere quelle già salvate. Valgono solo per la verifica DNS.").format(stato=creds)}</p>
+<button>{_("Ordina / Rinnova ora")}</button></form></section>
+<section><h2>{_("Rinnovo")}</h2>
 <form method="post" action="/certificato">
 <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="metodo" value="rinnova">
-<button>Rinnova ora il certificato Let's Encrypt</button></form></section>"""
-    return pagina("Certificato", corpo, utente, attivo="certificato")
+<button>{_("Rinnova ora il certificato Let's Encrypt")}</button></form></section>"""
+    return pagina(_("Certificato"), corpo, utente, attivo="certificato")
 
 
 def nuovo_elenco(dati, siti):
     """Valida l'azione e costruisce il nuovo elenco di siti. Ritorna (errore, nuovi)."""
     azione = dati.get("azione", "")
     if azione not in ("aggiungi", "rimuovi"):
-        return "Azione non valida.", siti
+        return _("Azione non valida."), siti
     if azione == "rimuovi":
         name = dati.get("name", "")
         nuovi = [x for x in siti if x.get("name") != name]
         if len(nuovi) == len(siti):
-            return "Sito inesistente.", siti
+            return _("Sito inesistente."), siti
         return "", nuovi
     name = dati.get("name", "").strip()
     address = dati.get("address", "").strip()
@@ -581,23 +616,23 @@ def nuovo_elenco(dati, siti):
     try:
         port = int(dati.get("port", "8443"))
     except ValueError:
-        return "Porta non valida.", siti
+        return _("Porta non valida."), siti
     if not NOME_SITO.match(name):
-        return "Nome del sito non valido (minuscole, cifre, _).", siti
+        return _("Nome del sito non valido (minuscole, cifre, _)."), siti
     if any(x.get("name") == name for x in siti):
-        return "Esiste già un sito con questo nome.", siti
+        return _("Esiste già un sito con questo nome."), siti
     if not INDIRIZZO_SITO.match(address):
-        return "Indirizzo del server di destinazione non valido.", siti
+        return _("Indirizzo del server di destinazione non valido."), siti
     if not 1 <= port <= 65535:
-        return "Porta fuori intervallo.", siti
+        return _("Porta fuori intervallo."), siti
     if not domini:
-        return "Indica almeno un dominio.", siti
+        return _("Indica almeno un dominio."), siti
     gia = {d for x in siti for d in x.get("domains", [])}
     for d in domini:
         if not DOMINIO_SITO.match(d):
-            return f"Dominio non valido: {d}", siti
+            return _("Dominio non valido: {dominio}").format(dominio=d), siti
         if d in gia:
-            return f"Il dominio {d} è già pubblicato da un altro sito.", siti
+            return _("Il dominio {dominio} è già pubblicato da un altro sito.").format(dominio=d), siti
     return "", siti + [{"name": name, "domains": domini, "address": address, "port": port}]
 
 
@@ -609,27 +644,27 @@ def pagina_proxy(siti, utente, messaggio="", errore=""):
             f'<tr><td><code>{e(x.get("name",""))}</code></td>'
             f'<td>{e(", ".join(x.get("domains", [])))}</td>'
             f'<td><code>{e(x.get("address",""))}:{e(x.get("port",8443))}</code></td>'
-            f'<td><form method="post" action="/proxy" onsubmit="return confirm(\'Rimuovere il sito?\')">'
+            f'<td><form method="post" action="/proxy">'
             f'<input type="hidden" name="csrf" value="{{csrf}}">'
             f'<input type="hidden" name="azione" value="rimuovi">'
             f'<input type="hidden" name="name" value="{e(x.get("name",""))}">'
-            f'<button class="pericolo">Rimuovi</button></form></td></tr>'
+            f'<button class="pericolo">{_("Rimuovi")}</button></form></td></tr>'
             for x in siti)
-        tabella = (f'<table><tr><th>Sito</th><th>Domini</th><th>Destinazione</th><th></th></tr>{righe}</table>')
+        tabella = (f'<table><tr><th>{_("Sito")}</th><th>{_("Domini")}</th><th>{_("Destinazione")}</th><th></th></tr>{righe}</table>')
     else:
-        tabella = "<p>Nessun sito pubblicato. Aggiungine uno qui sotto.</p>"
-    corpo = f"""<h1>Proxy (siti pubblicati)</h1>{avviso}
-<p class="nota">Il proxy legge solo il nome del sito (SNI) e inoltra la connessione cifrata al server di destinazione: non decifra nulla e non tiene registri. Il certificato HTTPS sta sul server di destinazione.</p>
-<section><h2>Siti</h2>{tabella}</section>
-<section><h2>Aggiungi un sito</h2>
+        tabella = "<p>" + _("Nessun sito pubblicato. Aggiungine uno qui sotto.") + "</p>"
+    corpo = f"""<h1>{_("Proxy (siti pubblicati)")}</h1>{avviso}
+<p class="nota">{_("Il proxy legge solo il nome del sito (SNI) e inoltra la connessione cifrata al server di destinazione: non decifra nulla e non tiene registri. Il certificato HTTPS sta sul server di destinazione.")}</p>
+<section><h2>{_("Siti")}</h2>{tabella}</section>
+<section><h2>{_("Aggiungi un sito")}</h2>
 <form method="post" action="/proxy" autocomplete="off">
 <input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="azione" value="aggiungi">
-<label>Nome breve (minuscole, cifre, _)<input name="name" required pattern="[a-z0-9][a-z0-9_]*" maxlength="63"></label>
-<label>Domini (uno o più, separati da spazio o virgola)<input name="domains" required placeholder="scuola.esempio.it demo.esempio.it"></label>
-<label>Indirizzo del server di destinazione<input name="address" required placeholder="10.0.0.20"></label>
-<label>Porta (di solito 8443)<input name="port" type="number" min="1" max="65535" value="8443"></label>
-<button>Aggiungi e pubblica</button></form></section>"""
-    return pagina("Proxy", corpo, utente, attivo="proxy")
+<label>{_("Nome breve (minuscole, cifre, _)")}<input name="name" required pattern="[a-z0-9][a-z0-9_]*" maxlength="63"></label>
+<label>{_("Domini (uno o più, separati da spazio o virgola)")}<input name="domains" required placeholder="scuola.esempio.it demo.esempio.it"></label>
+<label>{_("Indirizzo del server di destinazione")}<input name="address" required placeholder="10.0.0.20"></label>
+<label>{_("Porta (di solito 8443)")}<input name="port" type="number" min="1" max="65535" value="8443"></label>
+<button>{_("Aggiungi e pubblica")}</button></form></section>"""
+    return pagina(_("Proxy"), corpo, utente, attivo="proxy")
 
 
 # --- server ------------------------------------------------------------------------------------
@@ -663,7 +698,7 @@ class Pannello:
         """Restituisce (token, errore). Stessa risposta per utente, password o codice sbagliati.
         Un utente creato dall'installatore entra solo con la password e può solo completare il primo accesso."""
         if self.troppi("ip:" + ip) or self.troppi("utente:" + nome):
-            return None, "Troppi tentativi: riprova tra qualche minuto."
+            return None, _("Troppi tentativi: riprova tra qualche minuto.")
         dati = self.utenti.get(nome) if nome_valido(nome) else None
         buona = password_giusta(password, dati["password"] if dati else IMPRONTA_FINTA) and dati is not None
         passo = None
@@ -677,7 +712,7 @@ class Pannello:
         if not buona or passo is None:
             self.sbagliato("ip:" + ip, "utente:" + nome)
             registra(f"accesso RIFIUTATO utente={nome!r} da {ip}")
-            return None, "Utente, password o codice non validi."
+            return None, _("Utente, password o codice non validi.")
         token = secrets.token_urlsafe(32)
         with self.blocco:
             self.sessioni[token] = {"utente": nome, "inizio": time.time(), "ultima": time.time(),
@@ -698,9 +733,9 @@ class Pannello:
         """Conferma il 2FA con un codice dell'app. Restituisce un errore o ""."""
         s = self.sessione(token)
         if not s or not s.get("segreto_2fa"):
-            return "Sessione scaduta: riprova."
+            return _("Sessione scaduta: riprova.")
         if passo_totp_valido(s["segreto_2fa"], codice) is None:
-            return "Codice non valido: controlla che l'ora del telefono sia giusta e riprova."
+            return _("Codice non valido: controlla che l'ora del telefono sia giusta e riprova.")
         dati = self.utenti.get(s["utente"], {})
         with self.blocco:
             nuovi = dict(self.utenti)
@@ -746,7 +781,7 @@ class Pannello:
 
 def cookie(intestazione, nome):
     for parte in (intestazione or "").split(";"):
-        k, _, v = parte.strip().partition("=")
+        k, _uguale, v = parte.strip().partition("=")
         if k == nome:
             return v
     return ""
@@ -790,16 +825,27 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
             return True
         registra(f"richiesta rifiutata da {self.ip()}: fuori dalla rete di gestione")
         self.close_connection = True
-        self.rispondi(403, "Solo dalla rete di gestione.", "text/plain; charset=utf-8")
+        self.rispondi(403, _("Solo dalla rete di gestione."), "text/plain; charset=utf-8")
         return False
 
     def do_HEAD(self):
         self.do_GET()
 
+    def imposta_lingua(self):
+        _RICHIESTA.lingua = scegli_lingua(cookie(self.headers.get("Cookie"), "eduwisp-lingua"),
+                                          self.headers.get("Accept-Language", ""))
+
     def do_GET(self):
+        self.imposta_lingua()
         if not self.controlla_rete():
             return
-        percorso = urllib.parse.urlsplit(self.path).path
+        parti = urllib.parse.urlsplit(self.path)
+        percorso = parti.path
+        if percorso == "/lingua":
+            scelta = urllib.parse.parse_qs(parti.query).get("l", [""])[0]
+            if scelta not in dict(LINGUE):
+                return self.vai("/")
+            return self.vai("/", extra=[("Set-Cookie", f"eduwisp-lingua={scelta}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=31536000")])
         if percorso == "/style.css":
             return self.rispondi(200, leggi(os.path.join(QUI, "style.css")), "text/css; charset=utf-8")
         if percorso == "/logo.svg":
@@ -809,7 +855,7 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
             if s:
                 return self.vai("/")
             csrf = secrets.token_urlsafe(24)
-            fatto = "Fatto. Entra con la nuova password e il codice dell'app." if "fatto" in urllib.parse.urlsplit(self.path).query else ""
+            fatto = _("Fatto. Entra con la nuova password e il codice dell'app.") if "fatto" in urllib.parse.urlsplit(self.path).query else ""
             return self.rispondi(200, self.con_csrf(pagina_accesso(messaggio=fatto), csrf),
                                  extra=[("Set-Cookie", f"eduwisp-csrf={csrf}; Path=/; Secure; HttpOnly; SameSite=Strict")])
         if percorso == "/qr.svg":
@@ -833,10 +879,10 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
                 return self.vai("/accesso")
             proxy, siti = siti_proxy()
             if not proxy:
-                return self.rispondi(404, "Pagina inesistente.", "text/plain; charset=utf-8")
+                return self.rispondi(404, _("Pagina inesistente."), "text/plain; charset=utf-8")
             return self.rispondi(200, self.con_csrf(pagina_proxy(siti, s["utente"]), s["csrf"]))
         if percorso != "/":
-            return self.rispondi(404, "Pagina inesistente.", "text/plain; charset=utf-8")
+            return self.rispondi(404, _("Pagina inesistente."), "text/plain; charset=utf-8")
         if not s:
             return self.vai("/accesso")
         self.rispondi(200, self.con_csrf(pagina_stato(stato(self.pannello.conf), s["utente"]), s["csrf"]))
@@ -866,19 +912,19 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
     def valida_cert(self, dati):
         metodo = dati.get("metodo", "")
         if metodo not in ("carica", "http01", "dns01", "rinnova"):
-            return "Scegli un'operazione valida."
+            return _("Scegli un'operazione valida.")
         if metodo == "carica":
             if "BEGIN CERTIFICATE" not in dati.get("cert", ""):
-                return "Incolla il certificato completo (catena) in formato PEM."
+                return _("Incolla il certificato completo (catena) in formato PEM.")
             if "PRIVATE KEY" not in dati.get("key", ""):
-                return "Incolla la chiave privata in formato PEM."
+                return _("Incolla la chiave privata in formato PEM.")
         if metodo in ("http01", "dns01") and not EMAIL_RE.fullmatch(dati.get("email", "").strip()):
-            return "Scrivi un'email valida per gli avvisi di scadenza."
+            return _("Scrivi un'email valida per gli avvisi di scadenza.")
         if metodo == "dns01":
             if dati.get("provider", "") not in PROVIDER_DNS:
-                return "Scegli il provider DNS."
+                return _("Scegli il provider DNS.")
             if not dati.get("credenziali", "").strip() and not os.path.exists(DNS_INI):
-                return "Mancano le credenziali del provider DNS."
+                return _("Mancano le credenziali del provider DNS.")
         return ""
 
     def invia_cert(self, req):
@@ -932,13 +978,14 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
         return False, "L'operazione non ha ancora risposto. Ricarica la pagina tra poco."
 
     def do_POST(self):
+        self.imposta_lingua()
         if not self.controlla_rete():
             return
         percorso = urllib.parse.urlsplit(self.path).path
         dati = self.modulo(65536 if percorso in ("/certificato", "/proxy") else CORPO_MASSIMO)
         if dati is None or not self.stessa_origine():
             self.close_connection = True
-            return self.rispondi(400, "Richiesta non valida.", "text/plain; charset=utf-8")
+            return self.rispondi(400, _("Richiesta non valida."), "text/plain; charset=utf-8")
         if percorso == "/accesso":
             atteso = cookie(self.headers.get("Cookie"), "eduwisp-csrf")
             if not atteso or not hmac.compare_digest(atteso, dati.get("csrf", "")):
@@ -963,11 +1010,11 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
             if azione == "conferma":
                 errore = self.pannello.attiva_2fa(token, dati.get("codice", "").strip(), self.ip())
                 attivo = bool(self.pannello.utenti.get(s["utente"], {}).get("totp"))
-                msg = "Verifica in due passaggi attivata." if attivo and not errore else ""
+                msg = _("Verifica in due passaggi attivata.") if attivo and not errore else ""
                 return self.rispondi(200, self.con_csrf(pagina_sicurezza(attivo, s.get("segreto_2fa", ""), s["utente"], msg, errore), s["csrf"]))
             if azione == "disattiva":
                 self.pannello.disattiva_2fa(token, self.ip())
-                return self.rispondi(200, self.con_csrf(pagina_sicurezza(False, "", s["utente"], "Verifica in due passaggi disattivata."), s["csrf"]))
+                return self.rispondi(200, self.con_csrf(pagina_sicurezza(False, "", s["utente"], _("Verifica in due passaggi disattivata.")), s["csrf"]))
             return self.vai("/sicurezza")
         if percorso == "/esci":
             token = cookie(self.headers.get("Cookie"), "eduwisp-management")
@@ -1009,7 +1056,7 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
                 return self.vai("/accesso")
             proxy, siti = siti_proxy()
             if not proxy:
-                return self.rispondi(404, "Pagina inesistente.", "text/plain; charset=utf-8")
+                return self.rispondi(404, _("Pagina inesistente."), "text/plain; charset=utf-8")
             utente = s["utente"]
             errore, nuovi = self.valida_proxy(dati, siti)
             if errore:
@@ -1017,10 +1064,10 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
             registra(f"proxy: {dati.get('azione')} richiesto da utente={utente!r} da {self.ip()}")
             ok, messaggio = self.invia_proxy({"id": secrets.token_urlsafe(12), "siti": nuovi})
             registra(f"proxy: esito={'ok' if ok else 'errore'}: {messaggio}")
-            _, siti = siti_proxy()
+            _proxy, siti = siti_proxy()
             campi = {"messaggio": messaggio} if ok else {"errore": messaggio}
             return self.rispondi(200, self.con_csrf(pagina_proxy(siti, utente, **campi), s["csrf"]))
-        self.rispondi(404, "Pagina inesistente.", "text/plain; charset=utf-8")
+        self.rispondi(404, _("Pagina inesistente."), "text/plain; charset=utf-8")
 
 
 class Server(http.server.ThreadingHTTPServer):
@@ -1109,10 +1156,10 @@ def aggiungi(nome):
     if shutil.which("qrencode"):
         subprocess.run(["qrencode", "-t", "ansiutf8", "-m", "2", uri], check=False)
     print(f"Oppure inserisci a mano la chiave: {segreto}\n")
-    for _ in range(5):
+    for _tentativo in range(5):
         if passo_totp_valido(segreto, input("Codice a 6 cifre mostrato dall'app: ").strip()) is not None:
             break
-        print("Codice non valido: controlla che l'ora del telefono sia giusta e riprova.")
+        print(_("Codice non valido: controlla che l'ora del telefono sia giusta e riprova."))
     else:
         sys.exit("Utente non creato.")
     utenti[nome] = {"password": impronta_password(p1), "totp": segreto, "creato": time.strftime("%Y-%m-%d %H:%M")}

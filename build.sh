@@ -25,6 +25,11 @@ L=$(mktemp -d "$QUI/lavoro.XXXXXX"); trap 'rm -rf "${L:?}"' EXIT
 mkdir -p "$QUI/output" "$L/iso/live" "$L/iso/eduwisp/install/ansible-eduwisp" \
   "$L/iso/eduwisp/install/ansible-eduwisp-proxy" "$L/iso/eduwisp/install/ansible-eduwisp-backup" "$L/iso/boot/grub"
 
+# Traduzioni (ADR-0049): un solo catalogo eduwisp-iso per installatore e pannello di gestione.
+mkdir "$L/traduzioni"
+git -c safe.directory='*' -C "$LOCALES_DIR" archive "$LOCALES_COMMIT" eduwisp_locales/locale | tar -x -C "$L/traduzioni"
+export EDUWISP_MO="$L/traduzioni/eduwisp_locales/locale"
+
 FONTI=("deb $SPECCHIO trixie main non-free-firmware" "deb $SPECCHIO trixie-updates main non-free-firmware" "deb $SICUREZZA trixie-security main non-free-firmware")
 COMUNI=linux-image-amd64,systemd-sysv,dbus,udev,kmod,iproute2,ifupdown,locales,console-setup,keyboard-configuration,cryptsetup,lvm2,ca-certificates
 
@@ -50,8 +55,6 @@ rm "$L/sistema.tar"
 echo "== installer"
 mkdir "$L/installer"
 cp "$QUI"/eduwisp-installer/{interface.py,engine.py,answers.py,automatica.py,lingua.py,eduwisp-mark.svg} "$L/installer/"
-mkdir "$L/traduzioni"
-git -c safe.directory='*' -C "$LOCALES_DIR" archive "$LOCALES_COMMIT" eduwisp_locales/locale | tar -x -C "$L/traduzioni"
 for mo in "$L"/traduzioni/eduwisp_locales/locale/*/LC_MESSAGES/eduwisp-iso.mo; do
   [ -e "$mo" ] || continue
   d="$L/installer/locale/$(basename "$(dirname "$(dirname "$mo")")")/LC_MESSAGES"; mkdir -p "$d"; cp "$mo" "$d/"

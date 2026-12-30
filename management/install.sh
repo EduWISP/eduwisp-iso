@@ -11,6 +11,12 @@ install -m 0755 "$QUI/eduwisp_management.py" "$R/usr/lib/eduwisp-management/eduw
 install -m 0755 "$QUI/cert-worker.py" "$R/usr/lib/eduwisp-management/cert-worker.py"
 install -m 0755 "$QUI/proxy-worker.py" "$R/usr/lib/eduwisp-management/proxy-worker.py"
 install -m 0644 "$QUI/style.css" "$QUI/logo.svg" "$R/usr/lib/eduwisp-management/"
+# Traduzioni del pannello (ADR-0049), dal catalogo eduwisp-iso che build.sh mette in EDUWISP_MO.
+for mo in "${EDUWISP_MO:-/nonexistent}"/*/LC_MESSAGES/eduwisp-iso.mo; do
+  [ -e "$mo" ] || continue
+  d="$R/usr/lib/eduwisp-management/locale/$(basename "$(dirname "$(dirname "$mo")")")/LC_MESSAGES"
+  install -d -m 0755 "$d"; install -m 0644 "$mo" "$d/"
+done
 ln -sf /usr/lib/eduwisp-management/eduwisp_management.py "$R/usr/local/sbin/eduwisp-management"
 install -m 0644 "$QUI/eduwisp-management.service" "$R/etc/systemd/system/eduwisp-management.service"
 install -m 0644 "$QUI/eduwisp-cert.path" "$QUI/eduwisp-cert.service" "$R/etc/systemd/system/"

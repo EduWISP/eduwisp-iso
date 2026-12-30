@@ -35,3 +35,4 @@ fieldset { border: 1px solid var(--bordo); border-radius: 8px; margin: .6rem 0; 
 fieldset label { font-weight: 400; }
 section h2 { margin-top: 0; }
 button { cursor: pointer; }
+footer .lingue { margin-top: .4rem; }
