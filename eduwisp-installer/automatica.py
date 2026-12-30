@@ -16,6 +16,7 @@ import os
 import time
 import subprocess
 import tempfile
+from lingua import _  # noqa: E402
 
 ETICHETTE = ("CIDATA", "EDUWISPDATA")
 FILE = ("eduwisp.json", "user-data")
@@ -54,7 +55,7 @@ def da_cartella(cartella):
                 try:
                     dati = da_testo(f.read())
                 except ValueError as e:
-                    raise ValueError(f"{nome} non è JSON valido ({e.msg}, riga {e.lineno}).") from None
+                    raise ValueError(_("{nome} non è JSON valido ({msg}, riga {lineno}).").format(nome=nome, msg=e.msg, lineno=e.lineno)) from None
             if dati is not None:
                 return dati, nome
     return None, ""
@@ -121,7 +122,7 @@ def cerca():
             # cui live-boot ha preso la ISO (già copiata in memoria con «toram») va liberata.
             REINSTALLA, DISPOSITIVO = True, ""
             subprocess.run(["umount", "-l", "/run/live/findiso"], capture_output=True)
-            return dati, f"{dev} ({nome}, reinstallazione chiesta dalla dashboard)", ""
+            return dati, _("{dev} ({nome}, reinstallazione chiesta dalla dashboard)").format(dev=dev, nome=nome), ""
     for dev in volumi():
         punto = tempfile.mkdtemp(prefix="eduwisp-risposte-")
         try:
@@ -170,7 +171,7 @@ def scegli(dati, mac):
     macchine = dati.get("macchine")
     comune = dati.get("comune") or {}
     if not isinstance(macchine, dict) or not isinstance(comune, dict):
-        return None, "", "«macchine» e «comune» devono essere oggetti JSON."
+        return None, "", _("«macchine» e «comune» devono essere oggetti JSON.")
     mac = {m.lower() for m in mac}
     trovate = []
     for nome, m in macchine.items():
@@ -179,8 +180,8 @@ def scegli(dati, mac):
         if {x.lower() for x in suoi} & mac:
             trovate.append(nome)
     if len(trovate) != 1:
-        quanti = "nessuna macchina" if not trovate else "più macchine (" + ", ".join(trovate) + ")"
-        return None, "", f"{quanti} con un MAC di questa macchina ({', '.join(sorted(mac)) or 'nessuna scheda'})."
+        quanti = _("nessuna macchina") if not trovate else _("più macchine ({elenco})").format(elenco=", ".join(trovate))
+        return None, "", _("{quanti} con un MAC di questa macchina ({schede}).").format(quanti=quanti, schede=', '.join(sorted(mac)) or 'nessuna scheda')
     nome = trovate[0]
     unite = {"eduwisp": dati.get("eduwisp"), **comune, **{k: v for k, v in macchine[nome].items() if k != "mac"}}
     return unite, nome, ""

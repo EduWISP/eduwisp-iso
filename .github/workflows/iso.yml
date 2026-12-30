@@ -26,6 +26,8 @@ jobs:
           git clone -q https://github.com/EduWISP/ansible-eduwisp /tmp/ansible-eduwisp
           git clone -q https://github.com/EduWISP/ansible-eduwisp-proxy /tmp/ansible-eduwisp-proxy
           git clone -q https://github.com/EduWISP/ansible-eduwisp-backup /tmp/ansible-eduwisp-backup
+          git clone -q https://github.com/EduWISP/eduwisp-locales /tmp/eduwisp-locales
+          git -C /tmp/eduwisp-locales cat-file -e "$(cat LOCALES)^{commit}"
           git -C /tmp/ansible-eduwisp cat-file -e "$(cat ROLE)^{commit}"
           git -C /tmp/ansible-eduwisp-proxy cat-file -e "$(cat ROLE_PROXY)^{commit}"
           git -C /tmp/ansible-eduwisp-backup cat-file -e "$(cat ROLE_BACKUP)^{commit}"
@@ -33,6 +35,7 @@ jobs:
         env:
           PROXY_ROLE: /tmp/ansible-eduwisp-proxy
           BACKUP_ROLE: /tmp/ansible-eduwisp-backup
+          LOCALES_DIR: /tmp/eduwisp-locales
         run: |
           export PROXY_COMMIT="$(cat ROLE_PROXY)" BACKUP_COMMIT="$(cat ROLE_BACKUP)"
           # Da un tag v* la versione è quella del rilascio (senza la «v»); altrimenti la data.

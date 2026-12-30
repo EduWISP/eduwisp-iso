@@ -6,6 +6,7 @@ import ipaddress
 import json
 import re
 import secrets
+from lingua import _  # noqa: E402
 
 NOME = re.compile(r"([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -20,26 +21,26 @@ def accessi(r):
     utente, password = r.get("utente", "admin"), r.get("password", "")
     righe = []
     if "school" in comp and r.get("sito_scuola"):
-        righe.append(f"Scuola — https://{r['sito_scuola']}")
+        righe.append(_("Scuola — https://{sito_scuola}").format(sito_scuola=r['sito_scuola']))
     if "family" in comp and r.get("sito_famiglia"):
-        righe.append(f"Famiglia — https://{r['sito_famiglia']}")
+        righe.append(_("Famiglia — https://{sito_famiglia}").format(sito_famiglia=r['sito_famiglia']))
     if "dashboard" in comp:
-        righe.append(f"Dashboard dei server — https://{r.get('sito', '')} (solo dalla rete locale)")
+        righe.append(_("Dashboard dei server — https://{sito} (solo dalla rete locale)").format(sito=r.get('sito', '')))
     if righe:
-        scelta = "la password EduWISP delle risposte" if r.get("password_hash") else f"password «{password}»"
-        righe.append(f"    accesso: utente «{utente}», {scelta}")
-    righe.append(f"Pannello di gestione — https://{ip}:9443")
+        scelta = _("la password EduWISP delle risposte") if r.get("password_hash") else _("password «{password}»").format(password=password)
+        righe.append(_("    accesso: utente «{utente}», {scelta}").format(utente=utente, scelta=scelta))
+    righe.append(_("Pannello di gestione — https://{ip}:9443").format(ip=ip))
     if r.get("automatica") and not r.get("root_hash"):
-        righe.append("    accesso: utente «admin», con la password di root qui sopra")
+        righe.append(_("    accesso: utente «admin», con la password di root qui sopra"))
     else:
-        righe.append("    accesso: utente «admin», con la password di root scelta qui")
+        righe.append(_("    accesso: utente «admin», con la password di root scelta qui"))
     return righe
 
-APERTURA = {"tpm": "TPM di questo server", "tang": "servizio Tang {tang}", "mano": "a mano, con il codice a ogni avvio"}
-NOMI = {"school": "Scuola", "family": "Famiglia", "proxy": "Proxy (bordo)", "backup": "Backup",
-        "dashboard": "Dashboard dei server"}
-TLS_NOMI = {"autofirmato": "autofirmato (prove)", "carica": "caricato",
-            "http01": "Let's Encrypt (HTTP-01)", "dns01": "Let's Encrypt (DNS-01)"}
+APERTURA = {"tpm": _("TPM di questo server"), "tang": _("servizio Tang {tang}"), "mano": _("a mano, con il codice a ogni avvio")}
+NOMI = {"school": _("Scuola"), "family": _("Famiglia"), "proxy": _("Proxy (bordo)"), "backup": _("Backup"),
+        "dashboard": _("Dashboard dei server")}
+TLS_NOMI = {"autofirmato": _("autofirmato (prove)"), "carica": _("caricato"),
+            "http01": _("Let's Encrypt (HTTP-01)"), "dns01": _("Let's Encrypt (DNS-01)")}
 
 
 TIPI = {"school": "scuola", "family": "famiglia", "proxy": "proxy", "backup": "backup", "dashboard": "dashboard"}
@@ -58,34 +59,34 @@ def riassunto(r):
     comp = r.get("componenti", "").split()
     nomi = ", ".join(NOMI[k] for k in NOMI if k in comp)
     if "proxy" in comp and r.get("ip_wan"):
-        rete = [f"Indirizzo locale (LAN): {r['ip']}",
-                f"Indirizzo pubblico (WAN): {r['ip_wan']}   Gateway: {r['gateway']}"]
+        rete = [_("Indirizzo locale (LAN): {ip}").format(ip=r['ip']),
+                _("Indirizzo pubblico (WAN): {ip_wan}   Gateway: {gateway}").format(ip_wan=r['ip_wan'], gateway=r['gateway'])]
     else:
-        rete = [f"Indirizzo: {r['ip']}   Gateway: {r['gateway']}"]
+        rete = [_("Indirizzo: {ip}   Gateway: {gateway}").format(ip=r['ip'], gateway=r['gateway'])]
     if r.get("ip6"):
-        rete.append(f"IPv6: {r['ip6']}   Gateway: {r['gateway6']}")
-    righe = [f"Componenti: {nomi}", "", f"Disco da cancellare: {r['disco']}", "", *rete, f"DNS: {r['dns']}", ""]
+        rete.append(_("IPv6: {ip6}   Gateway: {gateway6}").format(ip6=r['ip6'], gateway6=r['gateway6']))
+    righe = [_("Componenti: {nomi}").format(nomi=nomi), "", _("Disco da cancellare: {disco}").format(disco=r['disco']), "", *rete, _("DNS: {dns}").format(dns=r['dns']), ""]
     if "school" in comp:
-        righe.append(f"Scuola: https://{r['sito_scuola']}" + ("   (con dati di esempio)" if r.get("demo") else ""))
+        righe.append(_("Scuola: https://{sito_scuola}").format(sito_scuola=r['sito_scuola']) + (_("   (con dati di esempio)") if r.get("demo") else ""))
     if "family" in comp:
-        righe.append(f"Famiglia: https://{r['sito_famiglia']}")
+        righe.append(_("Famiglia: https://{sito_famiglia}").format(sito_famiglia=r['sito_famiglia']))
     if "proxy" in comp:
-        righe.append(f"Proxy: {len(json.loads(r.get('rp_sites') or '[]'))} siti pubblicati")
+        righe.append(_("Proxy: {n} siti pubblicati").format(n=len(json.loads(r.get('rp_sites') or '[]'))))
     if "backup" in comp:
-        righe.append("Backup: archivi sul disco principale (cifrati)")
+        righe.append(_("Backup: archivi sul disco principale (cifrati)"))
     if "dashboard" in comp:
-        righe.append(f"Dashboard: https://{r['sito']}   (solo dalla rete locale)")
-        righe.append(f"Certificato: {TLS_NOMI.get(r.get('tls_metodo', 'autofirmato'))}")
+        righe.append(_("Dashboard: https://{sito}   (solo dalla rete locale)").format(sito=r['sito']))
+        righe.append(_("Certificato: {metodo}").format(metodo=TLS_NOMI.get(r.get('tls_metodo', 'autofirmato'))))
     if "school" in comp or "family" in comp:
-        e = {"interna": "solo rete interna", "pubblico": "IP pubblico",
-             "proxy": "reverse proxy " + r.get("proxy", "")}[r["esposizione"]]
-        righe.append(f"Esposizione: {e}")
-        righe.append(f"Certificato: {TLS_NOMI.get(r.get('tls_metodo', 'autofirmato'))}")
-    righe += ["", f"Server: {r['sito']}", f"SSH: porta {r['porta']}, da {r['amministrazione']}",
-              f"Apertura dei dati: {APERTURA[r['apertura']].format(**r)}", "",
-              f"Amministratore: {r['utente']} ({r['email']})"]
+        e = {"interna": _("solo rete interna"), "pubblico": _("IP pubblico"),
+             "proxy": _("reverse proxy ") + r.get("proxy", "")}[r["esposizione"]]
+        righe.append(_("Esposizione: {e}").format(e=e))
+        righe.append(_("Certificato: {metodo}").format(metodo=TLS_NOMI.get(r.get('tls_metodo', 'autofirmato'))))
+    righe += ["", _("Server: {sito}").format(sito=r['sito']), _("SSH: porta {porta}, da {amministrazione}").format(porta=r['porta'], amministrazione=r['amministrazione']),
+              _("Apertura dei dati: {format_r}").format(format_r=APERTURA[r['apertura']].format(**r)), "",
+              _("Amministratore: {utente} ({email})").format(utente=r['utente'], email=r['email'])]
     if r.get("chiavi_ssh"):
-        righe.append(f"Accesso SSH con {len(r['chiavi_ssh'])} chiave/i: niente password")
+        righe.append(_("Accesso SSH con {chiavi_ssh} chiave/i: niente password").format(chiavi_ssh=len(r['chiavi_ssh'])))
     return "\n".join(righe)
 
 
@@ -105,9 +106,9 @@ def rete(r):
     except ValueError:
         i = None
     if i is None or "/" not in r["ip"] or i.network.prefixlen > 30 or i.network.prefixlen < 8:
-        return "Indirizzo IP: scrivilo con la maschera, per esempio 192.168.1.29/24."
+        return _("Indirizzo IP: scrivilo con la maschera, per esempio 192.168.1.29/24.")
     if i.ip in (i.network.network_address, i.network.broadcast_address):
-        return "Indirizzo IP: questo è l'indirizzo della rete, non di un server."
+        return _("Indirizzo IP: questo è l'indirizzo della rete, non di un server.")
     # Il proxy ha una seconda scheda (WAN): là sta l'indirizzo pubblico e il gateway di default;
     # la LAN resta rete locale senza gateway proprio.
     proxy = "proxy" in r.get("componenti", "").split()
@@ -117,20 +118,20 @@ def rete(r):
         except ValueError:
             w = None
         if w is None or "/" not in r.get("ip_wan", "") or w.network.prefixlen > 30 or w.network.prefixlen < 8:
-            return "Indirizzo IP pubblico (WAN): scrivilo con la maschera, per esempio 203.0.113.10/29."
+            return _("Indirizzo IP pubblico (WAN): scrivilo con la maschera, per esempio 203.0.113.10/29.")
         if w.ip in (w.network.network_address, w.network.broadcast_address):
-            return "Indirizzo IP pubblico (WAN): questo è l'indirizzo della rete, non di un server."
+            return _("Indirizzo IP pubblico (WAN): questo è l'indirizzo della rete, non di un server.")
         if w.network.overlaps(i.network):
-            return "Le reti locale (LAN) e pubblica (WAN) non possono sovrapporsi."
+            return _("Le reti locale (LAN) e pubblica (WAN) non possono sovrapporsi.")
     # Gateway: nessun vincolo sulla sottorete. Topologie diverse (per esempio un host che
     # instrada anche il blocco pubblico) usano un gateway fuori dalle reti della macchina;
     # chiediamo solo che sia un indirizzo valido e diverso dai propri.
     g = _ip(r["gateway"])
     if g is None or g in (i.ip,) or (proxy and g == w.ip):
-        return "Gateway: scrivi un indirizzo IP valido, per esempio 192.168.1.1."
+        return _("Gateway: scrivi un indirizzo IP valido, per esempio 192.168.1.1.")
     dns = r["dns"].split()
     if not dns or any(_ip(d) is None for d in dns):
-        return "DNS: scrivi uno o più indirizzi IP, separati da spazi."
+        return _("DNS: scrivi uno o più indirizzi IP, separati da spazi.")
     return rete_ipv6(r)
 
 
@@ -140,23 +141,23 @@ def rete_ipv6(r):
     if not ip6 and not gw6:
         return ""
     if not ip6 or not gw6:
-        return "IPv6: scrivi sia l'indirizzo sia il gateway, oppure lascia vuoti tutti e due."
+        return _("IPv6: scrivi sia l'indirizzo sia il gateway, oppure lascia vuoti tutti e due.")
     try:
         i = ipaddress.IPv6Interface(ip6)
     except ValueError:
         i = None
     if i is None or "/" not in ip6 or "%" in ip6 or i.network.prefixlen < 8:
-        return "Indirizzo IPv6: scrivilo con il prefisso, per esempio 2001:db8::29/64."
+        return _("Indirizzo IPv6: scrivilo con il prefisso, per esempio 2001:db8::29/64.")
     if i.ip.is_link_local or i.ip.is_multicast or i.ip.is_loopback or i.ip.is_unspecified:
-        return "Indirizzo IPv6: serve un indirizzo della tua rete, non uno riservato (fe80::, ff00::, ::1)."
+        return _("Indirizzo IPv6: serve un indirizzo della tua rete, non uno riservato (fe80::, ff00::, ::1).")
     if i.network.prefixlen < 127 and i.ip == i.network.network_address:
-        return "Indirizzo IPv6: questo è l'indirizzo della rete, non di un server."
+        return _("Indirizzo IPv6: questo è l'indirizzo della rete, non di un server.")
     try:
         g = ipaddress.IPv6Address(gw6)
     except ValueError:
         g = None
     if g is None or "%" in gw6 or g == i.ip or not (g.is_link_local or g in i.network):
-        return "Gateway IPv6: un indirizzo della stessa rete o fe80::…, per esempio fe80::1."
+        return _("Gateway IPv6: un indirizzo della stessa rete o fe80::…, per esempio fe80::1.")
     return ""
 
 
@@ -168,38 +169,38 @@ def componenti(r):
     Proxy e Backup vanno su una macchina dedicata, ciascuno da solo (ADR-0024, ADR-0036)."""
     c = r.get("componenti", "").split()
     if not c or any(x not in COMPONENTI for x in c):
-        return "Scegli almeno un componente da installare."
+        return _("Scegli almeno un componente da installare.")
     s = set(c)
     if "backup" in s and s != {"backup"}:
-        return "Il Backup va su una macchina dedicata: installalo da solo."
+        return _("Il Backup va su una macchina dedicata: installalo da solo.")
     if "proxy" in s and s & {"school", "family"}:
-        return "Il Proxy va su una macchina dedicata: installalo da solo."
+        return _("Il Proxy va su una macchina dedicata: installalo da solo.")
     if "dashboard" in s and s != {"dashboard"}:
-        return "La Dashboard va su una macchina dedicata: installala da sola."
+        return _("La Dashboard va su una macchina dedicata: installala da sola.")
     return ""
 
 
 def _dominio(nome, valore):
     if not NOME.fullmatch(valore) or len(valore) > 253:
-        return f"Dominio {nome}: scrivilo completo e in minuscolo, per esempio {nome}.example.org."
+        return _("Dominio {nome}: scrivilo completo e in minuscolo, per esempio {nome}.example.org.").format(nome=nome)
     return ""
 
 
 def sito(r):
     # Nome (FQDN) del server: usato per hostname, rete e certificato.
     if not NOME.fullmatch(r["sito"]) or len(r["sito"]) > 253:
-        return "Nome del server: scrivilo completo e in minuscolo, per esempio eduwisp.example.org."
+        return _("Nome del server: scrivilo completo e in minuscolo, per esempio eduwisp.example.org.")
     if r["esposizione"] not in ("pubblico", "proxy", "interna"):
-        return "Scegli come si raggiunge il server."
+        return _("Scegli come si raggiunge il server.")
     if r["esposizione"] == "proxy" and (_ip(r["proxy"]) is None or r["proxy"] == r["ip"].split("/")[0]):
-        return "Reverse proxy: scrivi il suo indirizzo IP, diverso da quello di questo server."
+        return _("Reverse proxy: scrivi il suo indirizzo IP, diverso da quello di questo server.")
     c = set(r.get("componenti", "").split())
     if "school" in c and (e := _dominio("scuola", r.get("sito_scuola", ""))):
         return e
     if "family" in c and (e := _dominio("famiglia", r.get("sito_famiglia", ""))):
         return e
     if "school" in c and "family" in c and r.get("sito_scuola") == r.get("sito_famiglia"):
-        return "Scuola e Famiglia devono avere due domini diversi."
+        return _("Scuola e Famiglia devono avere due domini diversi.")
     return ""
 
 
@@ -235,25 +236,24 @@ def proxy_siti(r):
     try:
         siti = json.loads(r.get("rp_sites", "") or "[]")
     except ValueError:
-        return "Siti del proxy: elenco non valido."
+        return _("Siti del proxy: elenco non valido.")
     if not siti:
-        return "Proxy: aggiungi almeno un sito da pubblicare (nome, indirizzo, domini)."
+        return _("Proxy: aggiungi almeno un sito da pubblicare (nome, indirizzo, domini).")
     domini = []
     for s in siti:
         if not s.get("name") or _ip(s.get("address", "")) is None or not s.get("domains"):
-            return "Proxy: ogni sito vuole nome, indirizzo IP e almeno un dominio."
+            return _("Proxy: ogni sito vuole nome, indirizzo IP e almeno un dominio.")
         # Stessa regola del ruolo del proxy (eduwisp-proxy-gen.py): niente trattini nei nomi.
         if not re.fullmatch(r"[a-z0-9][a-z0-9_]{0,62}", str(s["name"])):
-            return (f"Proxy: il nome del sito «{s['name']}» può avere solo lettere minuscole, numeri e _ "
-                    "(per esempio demo_scuola).")
+            return (_("Proxy: il nome del sito «{name}» può avere solo lettere minuscole, numeri e _ (per esempio demo_scuola).").format(name=s['name']))
         if not 1 <= int(s.get("port", 8443)) <= 65535:
-            return "Proxy: la porta di un sito non è valida."
+            return _("Proxy: la porta di un sito non è valida.")
         if any(_riservato(d) for d in s["domains"]):
-            return ("Proxy: un dominio è un esempio (example.org, .test…): scrivi i domini veri "
-                    "dei siti da pubblicare.")
+            return (_("Proxy: un dominio è un esempio (example.org, .test…): scrivi i domini veri "
+                    "dei siti da pubblicare."))
         domini += s["domains"]
     if len(domini) != len(set(domini)):
-        return "Proxy: lo stesso dominio è su più siti."
+        return _("Proxy: lo stesso dominio è su più siti.")
     return ""
 
 
@@ -263,9 +263,9 @@ def accesso(r):
     except ValueError:
         n = None
     if n is None or n.prefixlen < 8:
-        return "Rete di amministrazione: per esempio 192.168.1.0/24."
+        return _("Rete di amministrazione: per esempio 192.168.1.0/24.")
     if not r["porta"].isdecimal() or not 1 <= int(r["porta"]) <= 65535 or int(r["porta"]) in (80, 443, 8443):
-        return "Porta SSH: un numero da 1 a 65535, diverso da 80, 443 e 8443."
+        return _("Porta SSH: un numero da 1 a 65535, diverso da 80, 443 e 8443.")
     return ""
 
 
@@ -273,50 +273,50 @@ def tang(r):
     """Apertura dei dati all'avvio: TPM di questo server, servizio Tang nella rete interna o a mano."""
     apertura = r.get("apertura", "tang" if r.get("tang", "").strip() else "mano")
     if apertura not in ("tpm", "tang", "mano"):
-        return "Apertura dei dati: scegli TPM, servizio Tang oppure a mano."
+        return _("Apertura dei dati: scegli TPM, servizio Tang oppure a mano.")
     if apertura != "tang":
         return ""
     t = r.get("tang", "").strip()
     if not t:
-        return "Servizio Tang: scrivi http://IP:porta, per esempio http://192.168.1.28:7500, oppure scegli un altro modo."
+        return _("Servizio Tang: scrivi http://IP:porta, per esempio http://192.168.1.28:7500, oppure scegli un altro modo.")
     m = re.fullmatch(r"http://([0-9.]+):([0-9]{1,5})", t)
     if not m or _ip(m[1]) is None or not 1 <= int(m[2]) <= 65535:
-        return "Servizio Tang: scrivi http://IP:porta, per esempio http://192.168.1.28:7500."
+        return _("Servizio Tang: scrivi http://IP:porta, per esempio http://192.168.1.28:7500.")
     try:
         rete = ipaddress.IPv4Interface(r["ip"]).network
     except ValueError:
         return ""
     if ipaddress.IPv4Address(m[1]) not in rete:
-        return "Servizio Tang: deve stare nella stessa rete del server, che all'avvio non ha ancora il gateway."
+        return _("Servizio Tang: deve stare nella stessa rete del server, che all'avvio non ha ancora il gateway.")
     return ""
 
 
 def amministratore(r):
     if not EMAIL.fullmatch(r["email"]):
-        return "Email non valida."
+        return _("Email non valida.")
     if not re.fullmatch(r"[a-z][a-z0-9._-]{2,30}", r["utente"]):
-        return "Nome utente: da 3 a 31 caratteri, lettere minuscole, numeri, punto e trattini."
+        return _("Nome utente: da 3 a 31 caratteri, lettere minuscole, numeri, punto e trattini.")
     # Installazione automatica con la password di root scelta: ne arrivano solo le impronte.
     campi = [] if r.get("password_hash") else [("password", "EduWISP")]
     if not r.get("root_hash"):
         campi.append(("root", "root"))
     if r.get("password_hash") and not IMPRONTA_DJANGO.fullmatch(r["password_hash"]):
-        return "Impronta della password EduWISP: serve il formato pbkdf2_sha256$… di eduwisp-risposte."
+        return _("Impronta della password EduWISP: serve il formato pbkdf2_sha256$… di eduwisp-risposte.")
     for campo, nome in campi:
         if len(r[campo]) < 12:
-            return f"Password di {nome}: almeno 12 caratteri."
+            return _("Password di {nome}: almeno 12 caratteri.").format(nome=nome)
         if r[campo] != r[campo + "2"]:
-            return f"Le due password di {nome} sono diverse."
+            return _("Le due password di {nome} sono diverse.").format(nome=nome)
     if r.get("root_hash"):
         if not IMPRONTA_ROOT.fullmatch(r["root_hash"]):
-            return "Impronta della password di root: serve il formato crypt ($y$… o $6$…)."
+            return _("Impronta della password di root: serve il formato crypt ($y$… o $6$…).")
         if not IMPRONTA_PANNELLO.fullmatch(r.get("pannello_hash", "")):
-            return "Impronta della password del pannello: serve il formato scrypt$… di eduwisp-risposte."
+            return _("Impronta della password del pannello: serve il formato scrypt$… di eduwisp-risposte.")
         return ""
     if r.get("password_hash"):
         return ""
     if r["password"] == r["root"]:
-        return "Usa due password diverse per EduWISP e per root."
+        return _("Usa due password diverse per EduWISP e per root.")
     return ""
 
 
@@ -327,33 +327,33 @@ def certificato(r):
         return ""
     m = r.get("tls_metodo", "autofirmato")
     if m not in METODI_TLS:
-        return "Scegli come ottenere il certificato HTTPS."
+        return _("Scegli come ottenere il certificato HTTPS.")
     if m == "autofirmato":
         return ""
     if m == "carica":
         if "BEGIN CERTIFICATE" not in r.get("tls_cert", ""):
-            return "Certificato: incolla il certificato completo (catena, formato PEM)."
+            return _("Certificato: incolla il certificato completo (catena, formato PEM).")
         if "PRIVATE KEY" not in r.get("tls_key", ""):
-            return "Chiave privata: incolla la chiave (formato PEM)."
+            return _("Chiave privata: incolla la chiave (formato PEM).")
         return ""
     if not EMAIL.fullmatch(r.get("acme_email", "")):
-        return "Let's Encrypt: scrivi un'email valida per gli avvisi di scadenza."
+        return _("Let's Encrypt: scrivi un'email valida per gli avvisi di scadenza.")
     if m == "http01":
         if r.get("esposizione") == "proxy":
-            return "HTTP-01 non funziona dietro un reverse proxy: usa DNS-01 o carica un certificato."
+            return _("HTTP-01 non funziona dietro un reverse proxy: usa DNS-01 o carica un certificato.")
         if r.get("esposizione") == "interna":
-            return "HTTP-01 richiede che il server sia raggiungibile da Internet: usa DNS-01 o carica un certificato."
+            return _("HTTP-01 richiede che il server sia raggiungibile da Internet: usa DNS-01 o carica un certificato.")
         return ""
     # dns01
     if r.get("dns_provider", "") not in PROVIDER_DNS:
-        return "DNS-01: scegli il provider DNS."
+        return _("DNS-01: scegli il provider DNS.")
     if not r.get("dns_credenziali", "").strip():
-        return "DNS-01: incolla le credenziali del provider (vedi l'aiuto del campo)."
+        return _("DNS-01: incolla le credenziali del provider (vedi l'aiuto del campo).")
     return ""
 
 
 def disco(r):
-    return "" if r.get("disco", "").startswith("/dev/") else "Scegli un disco."
+    return "" if r.get("disco", "").startswith("/dev/") else _("Scegli un disco.")
 
 
 def rete_di(ip):
@@ -397,10 +397,10 @@ def automatiche(dati, dischi=()):
     Le password che il file non porta (mai in chiaro) si generano qui; con l'impronta di root
     il campo di root resta vuoto e il motore usa l'impronta."""
     if not isinstance(dati, dict) or dati.get("eduwisp") != VERSIONE_RISPOSTE:
-        return {}, f"File di risposte: manca «\"eduwisp\": {VERSIONE_RISPOSTE}» (versione del formato)."
+        return {}, _('File di risposte: manca «"eduwisp": {VERSIONE_RISPOSTE}» (versione del formato).').format(VERSIONE_RISPOSTE=VERSIONE_RISPOSTE)
     sconosciuti = sorted(set(dati) - set(TESTI) - set(LISTE) - {"eduwisp", "cancella_disco", "chiavi_ssh", "demo"})
     if sconosciuti:
-        return {}, "File di risposte: campi sconosciuti: " + ", ".join(sconosciuti) + "."
+        return {}, _("File di risposte: campi sconosciuti: ") + ", ".join(sconosciuti) + "."
     r = {"tastiera": "it", "dns": "9.9.9.9 1.1.1.1", "esposizione": "interna", "apertura": "tpm",
          "tang": "", "utente": "admin", "tls_metodo": "autofirmato", "porta": "22", "proxy": ""}
     for k in TESTI:
@@ -410,21 +410,21 @@ def automatiche(dati, dischi=()):
     for k in LISTE:
         if k in dati:
             if not isinstance(dati[k], list):
-                return {}, f"File di risposte: «{k}» deve essere un elenco."
+                return {}, _("File di risposte: «{k}» deve essere un elenco.").format(k=k)
             r[k] = json.dumps(dati[k])
     r["demo"] = "sì" if dati.get("demo") else ""
     for k in ("ip", "gateway", "sito", "email"):
         r.setdefault(k, "")
     if dati.get("cancella_disco") is not True:
-        return r, "File di risposte: manca «\"cancella_disco\": true», la conferma che il disco si può cancellare."
+        return r, _("File di risposte: manca «\"cancella_disco\": true», la conferma che il disco si può cancellare.")
     chiavi = dati.get("chiavi_ssh") or []
     valide = [c for c in map(chiave_ssh, chiavi if isinstance(chiavi, list) else [chiavi]) if c]
     if not valide or len(valide) != len(chiavi if isinstance(chiavi, list) else [chiavi]):
-        return r, "File di risposte: «chiavi_ssh» vuole una o più chiavi SSH pubbliche valide."
+        return r, _("File di risposte: «chiavi_ssh» vuole una o più chiavi SSH pubbliche valide.")
     r["chiavi_ssh"] = valide
     if r.get("disco", "auto") == "auto":
         if len(dischi) != 1:
-            return r, f"File di risposte: ci sono {len(dischi)} dischi adatti, scrivi in «disco» quale usare."
+            return r, _("File di risposte: ci sono {len_dischi} dischi adatti, scrivi in «disco» quale usare.").format(len_dischi=len(dischi))
         r["disco"] = dischi[0]
     if "amministrazione" not in dati:
         r["amministrazione"] = rete_di(r.get("ip", ""))
@@ -434,6 +434,6 @@ def automatiche(dati, dischi=()):
     for controllo in (componenti, disco, rete, sito, accesso, tang, amministratore, proxy_siti, certificato):
         errore = controllo(r)
         if errore:
-            return r, "File di risposte: " + errore
+            return r, _("File di risposte: ") + errore
     return r, ""
 

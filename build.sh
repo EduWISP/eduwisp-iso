@@ -9,6 +9,8 @@ ROLE=$1 COMMIT=${2:-HEAD}
 # Ruoli dei componenti Proxy e Backup (ISO unica): percorso e commit dall'ambiente.
 PROXY_ROLE=${PROXY_ROLE:-} PROXY_COMMIT=${PROXY_COMMIT:-HEAD}
 BACKUP_ROLE=${BACKUP_ROLE:-} BACKUP_COMMIT=${BACKUP_COMMIT:-HEAD}
+# Traduzioni dell'installatore (ADR-0049): eduwisp-locales al commit scritto nel file LOCALES.
+LOCALES_DIR=${LOCALES_DIR:-$QUI/../eduwisp-locales} LOCALES_COMMIT=${LOCALES_COMMIT:-$(cat "$QUI/LOCALES")}
 SPECCHIO=${SPECCHIO:-http://deb.debian.org/debian}
 SICUREZZA=${SICUREZZA:-http://security.debian.org/debian-security}
 [ "$(id -u)" = 0 ] || { echo "Serve root." >&2; exit 1; }
@@ -47,7 +49,13 @@ rm "$L/sistema.tar"
 
 echo "== installer"
 mkdir "$L/installer"
-cp "$QUI"/eduwisp-installer/{interface.py,engine.py,answers.py,automatica.py,eduwisp-mark.svg} "$L/installer/"
+cp "$QUI"/eduwisp-installer/{interface.py,engine.py,answers.py,automatica.py,lingua.py,eduwisp-mark.svg} "$L/installer/"
+mkdir "$L/traduzioni"
+git -c safe.directory='*' -C "$LOCALES_DIR" archive "$LOCALES_COMMIT" eduwisp_locales/locale | tar -x -C "$L/traduzioni"
+for mo in "$L"/traduzioni/eduwisp_locales/locale/*/LC_MESSAGES/eduwisp-iso.mo; do
+  [ -e "$mo" ] || continue
+  d="$L/installer/locale/$(basename "$(dirname "$(dirname "$mo")")")/LC_MESSAGES"; mkdir -p "$d"; cp "$mo" "$d/"
+done
 cp "$QUI"/eduwisp-installer/{eduwisp-installer.service,start.sh} "$L/installer/"
 mmdebstrap --variant=important --components=main,non-free-firmware \
   --include="$COMUNI,age,clevis,clevis-luks,clevis-tpm2,tpm2-tools,live-boot,live-boot-initramfs-tools,gdisk,parted,dosfstools,e2fsprogs,squashfs-tools,xserver-xorg-core,xserver-xorg-input-libinput,xserver-xorg-video-fbdev,xserver-xorg-video-vesa,xinit,x11-xserver-utils,x11-xkb-utils,openbox,python3-gi,gir1.2-gtk-3.0,librsvg2-common,fonts-dejavu-core,adwaita-icon-theme" \
@@ -76,6 +84,7 @@ cp -r "$QUI/first-boot" "$L/iso/eduwisp/install/"
   echo "EduWISP $VERSIONE"
   echo "ansible-eduwisp $(git -c safe.directory='*' -C "$ROLE" rev-parse "$COMMIT")"
   echo "app-figlio $(. "$QUI/APP_FIGLIO"; echo "$VERSIONE")"
+  echo "eduwisp-locales $(git -c safe.directory='*' -C "$LOCALES_DIR" rev-parse "$LOCALES_COMMIT")"
 } > "$L/iso/eduwisp/install/version"
 # Ruoli dei componenti Proxy e Backup: senza di essi l'installatore non può offrirli.
 for comp in "proxy $PROXY_ROLE $PROXY_COMMIT" "backup $BACKUP_ROLE $BACKUP_COMMIT"; do
