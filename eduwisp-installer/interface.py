@@ -8,6 +8,8 @@ import os
 import subprocess
 import sys
 import threading
+import lingua  # noqa: E402
+from lingua import _  # noqa: E402
 
 import gi
 
@@ -93,6 +95,10 @@ def stabile(dev):
 
 class Installatore(Gtk.Window):
     PASSI = ["Benvenuto", "Componenti", "Disco", "Rete", "Server", "Accesso", "Amministratore", "Riepilogo", "Installazione", "Codice dei dati"]
+    # Nomi dei passi da mostrare: PASSI resta in italiano perché il programma li usa come chiavi.
+    TITOLI = {"Benvenuto": _("Benvenuto"), "Componenti": _("Componenti"), "Disco": _("Disco"), "Rete": _("Rete"),
+              "Server": _("Server"), "Accesso": _("Accesso"), "Amministratore": _("Amministratore"),
+              "Riepilogo": _("Riepilogo"), "Installazione": _("Installazione"), "Codice dei dati": _("Codice dei dati")}
 
     def p(self, nome):
         """Indice di un passo dal nome: niente numeri fissi, così aggiungere pagine non rompe nulla."""
@@ -110,8 +116,8 @@ class Installatore(Gtk.Window):
         segno = GdkPixbuf.Pixbuf.new_from_file_at_scale(os.path.join(QUI, "eduwisp-mark.svg"), 84, 84, True)
         lato.pack_start(Gtk.Image(pixbuf=segno, halign=Gtk.Align.START), False, False, 0)
         lato.pack_start(etichetta("EduWISP", "marca"), False, False, 0)
-        lato.pack_start(etichetta("in prova"), False, False, 0)
-        self.voci = [etichetta(p) for p in self.PASSI]
+        lato.pack_start(etichetta(_("in prova")), False, False, 0)
+        self.voci = [etichetta(self.TITOLI[p]) for p in self.PASSI]
         for i, v in enumerate(self.voci):
             lato.pack_start(v, False, False, 10 if i == 0 else 0)
         tutto.pack_start(lato, False, False, 0)
@@ -123,8 +129,8 @@ class Installatore(Gtk.Window):
         self.errore = etichetta("", "errore")
         destra.pack_start(self.errore, False, False, 0)
         pulsanti = Gtk.Box(spacing=12, halign=Gtk.Align.END)
-        self.indietro = Gtk.Button(label="Indietro")
-        self.avanti = Gtk.Button(label="Avanti", can_default=True)
+        self.indietro = Gtk.Button(label=_("Indietro"))
+        self.avanti = Gtk.Button(label=_("Avanti"), can_default=True)
         self.avanti.get_style_context().add_class("avanti")
         self.indietro.connect("clicked", lambda _: self.vai(self.passo - 1))
         self.avanti.connect("clicked", self.prosegui)
@@ -137,7 +143,7 @@ class Installatore(Gtk.Window):
         for i, crea in enumerate([self.benvenuto, self.componenti, self.disco, self.rete, self.sito, self.accesso,
                                   self.amministratore, self.riepilogo, self.installazione, self.mostra_codice]):
             b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-            b.pack_start(etichetta(self.PASSI[i], "titolo"), False, False, 0)
+            b.pack_start(etichetta(self.TITOLI[self.PASSI[i]], "titolo"), False, False, 0)
             crea(b)
             self.pagine.add_named(b, str(i))
         self.connect("delete-event", lambda *_: True)
@@ -152,17 +158,27 @@ class Installatore(Gtk.Window):
         self.campi[nome] = e
         return e
 
-    TASTIERE = [("it", "Italiana"), ("us", "Americana (US)"), ("gb", "Britannica (UK)"),
-                ("de", "Tedesca"), ("fr", "Francese"), ("es", "Spagnola"), ("ch", "Svizzera")]
+    TASTIERE = [("it", _("Italiana")), ("us", _("Americana (US)")), ("gb", _("Britannica (UK)")),
+                ("de", _("Tedesca")), ("fr", _("Francese")), ("es", _("Spagnola")), ("ch", _("Svizzera"))]
 
     def benvenuto(self, b):
-        b.add(etichetta("Questo programma installa un server EduWISP."))
-        b.add(etichetta("Ti servono: un indirizzo IP libero, un dominio e la connessione a Internet."))
-        b.add(etichetta("Versione di prova: usa solo dati di esempio, mai dati veri di minori.", "avviso"))
+        # Lingua (ADR-0049): cambiandola l'installatore si riavvia nella lingua scelta.
+        riga = Gtk.Box(spacing=12)
+        riga.add(etichetta("Lingua / Language:", "spiega"))
+        self.lingua = Gtk.ComboBoxText()
+        for codice, nome in lingua.LINGUE:
+            self.lingua.append(codice, nome)
+        self.lingua.set_active_id(lingua.LINGUA)
+        self.lingua.connect("changed", self._cambia_lingua)
+        riga.add(self.lingua)
+        b.add(riga)
+        b.add(etichetta(_("Questo programma installa un server EduWISP.")))
+        b.add(etichetta(_("Ti servono: un indirizzo IP libero, un dominio e la connessione a Internet.")))
+        b.add(etichetta(_("Versione di prova: usa solo dati di esempio, mai dati veri di minori."), "avviso"))
         # Risposte automatiche trovate ma non valide (ADR-0041): il perché, sopra a tutto.
         self.avviso_risposte = etichetta("", "errore")
         b.add(self.avviso_risposte)
-        b.add(etichetta("Tastiera (cambiala se i tasti non corrispondono):", "spiega"))
+        b.add(etichetta(_("Tastiera (cambiala se i tasti non corrispondono):"), "spiega"))
         self.tastiera = Gtk.ComboBoxText()
         for codice, nome in self.TASTIERE:
             self.tastiera.append(codice, nome)
@@ -170,23 +186,28 @@ class Installatore(Gtk.Window):
         self.tastiera.set_active_id("it")  # default italiano; applica subito setxkbmap
         b.add(self.tastiera)
 
+    def _cambia_lingua(self, combo):
+        scelta = combo.get_active_id() or "it"
+        if scelta != lingua.LINGUA:
+            os.execve(sys.executable, [sys.executable, *sys.argv], {**os.environ, "EDUWISP_LINGUA": scelta})
+
     def _cambia_tastiera(self, combo):
         layout = combo.get_active_id() or "it"
         subprocess.run(["setxkbmap", layout], check=False)
 
     COMPONENTI = [
-        ("school", "Scuola", "Il server della scuola: registro, dispositivi, app Studente."),
-        ("family", "Famiglia", "Il controllo familiare: posizione e uso dei telefoni dei figli."),
-        ("proxy", "Proxy (bordo)", "Il reverse proxy che pubblica gli altri server su Internet. Da solo, su una macchina dedicata."),
-        ("backup", "Backup", "L'archivio cifrato dei backup. Da solo, su una macchina dedicata."),
-        ("dashboard", "Dashboard dei server", "Controlla, aggiorna e ripristina tutti gli altri server, solo dalla "
-                                          "rete locale. Da sola, su una macchina dedicata."),
+        ("school", _("Scuola"), _("Il server della scuola: registro, dispositivi, app Studente.")),
+        ("family", _("Famiglia"), _("Il controllo familiare: posizione e uso dei telefoni dei figli.")),
+        ("proxy", _("Proxy (bordo)"), _("Il reverse proxy che pubblica gli altri server su Internet. Da solo, su una macchina dedicata.")),
+        ("backup", _("Backup"), _("L'archivio cifrato dei backup. Da solo, su una macchina dedicata.")),
+        ("dashboard", _("Dashboard dei server"), _("Controlla, aggiorna e ripristina tutti gli altri server, solo dalla "
+                                          "rete locale. Da sola, su una macchina dedicata.")),
     ]
 
     def componenti(self, b):
-        b.add(etichetta("Cosa installa questa macchina?"))
-        b.add(etichetta("Scuola e Famiglia possono stare insieme sulla stessa macchina. Proxy, Backup e "
-                        "Dashboard vanno ognuno su una macchina dedicata.", "spiega"))
+        b.add(etichetta(_("Cosa installa questa macchina?")))
+        b.add(etichetta(_("Scuola e Famiglia possono stare insieme sulla stessa macchina. Proxy, Backup e "
+                        "Dashboard vanno ognuno su una macchina dedicata."), "spiega"))
         self.componenti_scelte = {}
         for chiave, nome, aiuto in self.COMPONENTI:
             c = Gtk.CheckButton(label=nome)
@@ -215,38 +236,38 @@ class Installatore(Gtk.Window):
         self._agg_comp = False
 
     def disco(self, b):
-        b.add(etichetta("Il disco scelto verrà cancellato. Il sistema resta in chiaro e si avvia da solo; i dati delle famiglie vanno in una parte cifrata. Prima c'è un'ultima conferma.", "avviso"))
-        b.add(etichetta("Si usa un solo disco. In una VM fai i backup, per esempio con Proxmox Backup Server; su un computer usa almeno un RAID 1.", "spiega"))
+        b.add(etichetta(_("Il disco scelto verrà cancellato. Il sistema resta in chiaro e si avvia da solo; i dati delle famiglie vanno in una parte cifrata. Prima c'è un'ultima conferma."), "avviso"))
+        b.add(etichetta(_("Si usa un solo disco. In una VM fai i backup, per esempio con Proxmox Backup Server; su un computer usa almeno un RAID 1."), "spiega"))
         self.scelte = []
         gruppo = None
         for d in dischi():
-            t = f"{d['path']}   {int(d['size']) / 10**9:.0f} GB   {(d['model'] or '').strip()}"
+            t = _("{path}   {size_10_9:.0f} GB   {strip}").format(path=d['path'], size_10_9=int(d['size']) / 10**9, strip=(d['model'] or '').strip())
             gruppo = Gtk.RadioButton.new_with_label_from_widget(gruppo, t)
             self.scelte.append((gruppo, d["path"]))
             b.add(gruppo)
         if not self.scelte:
-            b.add(etichetta("Nessun disco adatto: servono almeno 20 GB.", "errore"))
+            b.add(etichetta(_("Nessun disco adatto: servono almeno 20 GB."), "errore"))
 
     def rete(self, b):
-        b.add(etichetta("La rete si imposta a mano: un server deve avere sempre lo stesso indirizzo.", "spiega"))
-        self.campo(b, "ip", "Indirizzo IP con la maschera", aiuto="Per esempio 192.168.1.29/24")
-        self.campo(b, "gateway", "Gateway", aiuto="Per esempio 192.168.1.1")
-        self.campo(b, "dns", "Server DNS", "9.9.9.9 1.1.1.1")
+        b.add(etichetta(_("La rete si imposta a mano: un server deve avere sempre lo stesso indirizzo."), "spiega"))
+        self.campo(b, "ip", _("Indirizzo IP con la maschera"), aiuto=_("Per esempio 192.168.1.29/24"))
+        self.campo(b, "gateway", "Gateway", aiuto=_("Per esempio 192.168.1.1"))
+        self.campo(b, "dns", _("Server DNS"), "9.9.9.9 1.1.1.1")
         self.box_rete_wan = self._box(b)
-        self.box_rete_wan.add(etichetta("Solo proxy: qui sopra l'indirizzo della rete locale (LAN) e il Gateway "
+        self.box_rete_wan.add(etichetta(_("Solo proxy: qui sopra l'indirizzo della rete locale (LAN) e il Gateway "
                                         "di default (di solito il router o l'host della LAN). Qui sotto l'indirizzo "
-                                        "pubblico (WAN).", "spiega"))
-        self.campo(self.box_rete_wan, "ip_wan", "Indirizzo IP pubblico (WAN) con la maschera",
-                   aiuto="Per esempio 203.0.113.10/29")
+                                        "pubblico (WAN)."), "spiega"))
+        self.campo(self.box_rete_wan, "ip_wan", _("Indirizzo IP pubblico (WAN) con la maschera"),
+                   aiuto=_("Per esempio 203.0.113.10/29"))
         # I due campi IPv6 affiancati: uno sotto l'altro, a 1280x800 il secondo finiva fuori dallo schermo.
         riga6 = Gtk.Box(spacing=16, homogeneous=True)
         b.pack_start(riga6, False, False, 0)
         sinistra, destra = (Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10) for _ in range(2))
         riga6.add(sinistra)
         riga6.add(destra)
-        self.campo(sinistra, "ip6", "Indirizzo IPv6 con il prefisso (facoltativo)", aiuto="Per esempio 2001:db8::29/64")
-        self.campo(destra, "gateway6", "Gateway IPv6 (facoltativo)", aiuto="Per esempio fe80::1")
-        b.pack_start(etichetta("L'IPv6 serve se il DNS pubblica anche un indirizzo IPv6 (record AAAA).", "spiega"), False, False, 0)
+        self.campo(sinistra, "ip6", _("Indirizzo IPv6 con il prefisso (facoltativo)"), aiuto=_("Per esempio 2001:db8::29/64"))
+        self.campo(destra, "gateway6", _("Gateway IPv6 (facoltativo)"), aiuto=_("Per esempio fe80::1"))
+        b.pack_start(etichetta(_("L'IPv6 serve se il DNS pubblica anche un indirizzo IPv6 (record AAAA)."), "spiega"), False, False, 0)
 
     def _box(self, parent):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
@@ -279,19 +300,19 @@ class Installatore(Gtk.Window):
         self.box_dns.set_visible(m == "dns01")
 
     def sito(self, b):
-        self.campo(b, "sito", "Nome del server (FQDN)", aiuto="Nome di questa macchina, per esempio eduwisp.example.org")
+        self.campo(b, "sito", _("Nome del server (FQDN)"), aiuto=_("Nome di questa macchina, per esempio eduwisp.example.org"))
         # Gruppi mostrati/nascosti in vai() secondo i componenti scelti.
         self.box_scuola = self._box(b)
-        self.campo(self.box_scuola, "sito_scuola", "Dominio della Scuola", aiuto="Da aprire nel browser e nelle app, per esempio scuola.example.org")
-        self.demo = Gtk.CheckButton(label="Importa i dati di esempio (istituto dimostrativo)")
+        self.campo(self.box_scuola, "sito_scuola", _("Dominio della Scuola"), aiuto=_("Da aprire nel browser e nelle app, per esempio scuola.example.org"))
+        self.demo = Gtk.CheckButton(label=_("Importa i dati di esempio (istituto dimostrativo)"))
         self.box_scuola.add(self.demo)
         self.box_famiglia = self._box(b)
-        self.campo(self.box_famiglia, "sito_famiglia", "Dominio della Famiglia", aiuto="Per esempio famiglia.example.org")
+        self.campo(self.box_famiglia, "sito_famiglia", _("Dominio della Famiglia"), aiuto=_("Per esempio famiglia.example.org"))
         # Proxy: siti pubblicati, uno per riga: nome indirizzo porta domini (separati da spazio o virgola)
         self.box_proxy = self._box(b)
-        self.box_proxy.add(etichetta("Siti pubblicati dal proxy, uno per riga:  nome  indirizzo  porta  domini"))
+        self.box_proxy.add(etichetta(_("Siti pubblicati dal proxy, uno per riga:  nome  indirizzo  porta  domini")))
         # Vuoto di proposito: un esempio già scritto finirebbe installato se non lo si cambia.
-        self.box_proxy.add(etichetta("Per esempio:  scuola  10.0.0.19  8443  scuola.example.org"))
+        self.box_proxy.add(etichetta(_("Per esempio:  scuola  10.0.0.19  8443  scuola.example.org")))
         # Alto qualche riga e con la barra di scorrimento; Tab passa al campo successivo invece di scrivere un tab.
         self.proxy_siti = Gtk.TextView(monospace=True, accepts_tab=False)
         rotella = Gtk.ScrolledWindow(min_content_height=130, hexpand=True)
@@ -301,44 +322,44 @@ class Installatore(Gtk.Window):
         self.box_proxy.add(cornice)
         # Backup: gli archivi stanno sul disco principale (cifrato); nessun disco dedicato.
         self.box_backup = self._box(b)
-        self.box_backup.add(etichetta("Gli archivi dei backup stanno sul disco principale, cifrati. La ridondanza è esterna: RAID del sistema oppure backup della VM (per esempio Proxmox Backup Server).", "spiega"))
+        self.box_backup.add(etichetta(_("Gli archivi dei backup stanno sul disco principale, cifrati. La ridondanza è esterna: RAID del sistema oppure backup della VM (per esempio Proxmox Backup Server)."), "spiega"))
         # Esposizione (solo per i server applicativi).
         self.box_esposizione = self._box(b)
-        self.box_esposizione.add(etichetta("Come si raggiunge il server da Internet?"))
+        self.box_esposizione.add(etichetta(_("Come si raggiunge il server da Internet?")))
         self.esposizione = []
         g = None
-        for chiave, t in (("interna", "Solo rete interna (prova)"), ("proxy", "Dietro un reverse proxy"), ("pubblico", "Ha un IP pubblico")):
+        for chiave, t in (("interna", _("Solo rete interna (prova)")), ("proxy", _("Dietro un reverse proxy")), ("pubblico", _("Ha un IP pubblico"))):
             g = Gtk.RadioButton.new_with_label_from_widget(g, t)
             g.connect("toggled", lambda *_: self.campi["proxy"].set_sensitive(self.esposto() == "proxy"))
             self.esposizione.append((g, chiave))
             self.box_esposizione.add(g)
-        self.campo(self.box_esposizione, "proxy", "Indirizzo IP del reverse proxy", aiuto="Inoltra TLS con il protocollo PROXY alla porta 8443").set_sensitive(False)
+        self.campo(self.box_esposizione, "proxy", _("Indirizzo IP del reverse proxy"), aiuto=_("Inoltra TLS con il protocollo PROXY alla porta 8443")).set_sensitive(False)
 
         # Certificato HTTPS dei server applicativi (Scuola/Famiglia).
         self.box_cert = self._box(b)
-        self.box_cert.add(etichetta("Certificato HTTPS"))
+        self.box_cert.add(etichetta(_("Certificato HTTPS")))
         self.tls = []
         g = None
-        for chiave, t in (("autofirmato", "Autofirmato (solo per prove: il browser avvisa, le app non si collegano)"),
-                          ("carica", "Carica un certificato che ho gia"),
-                          ("http01", "Let's Encrypt - verifica HTTP (server raggiungibile da Internet sulla porta 80)"),
-                          ("dns01", "Let's Encrypt - verifica DNS (anche dietro proxy/NAT, o certificato wildcard)")):
+        for chiave, t in (("autofirmato", _("Autofirmato (solo per prove: il browser avvisa, le app non si collegano)")),
+                          ("carica", _("Carica un certificato che ho gia")),
+                          ("http01", _("Let's Encrypt - verifica HTTP (server raggiungibile da Internet sulla porta 80)")),
+                          ("dns01", _("Let's Encrypt - verifica DNS (anche dietro proxy/NAT, o certificato wildcard)"))):
             g = Gtk.RadioButton.new_with_label_from_widget(g, t)
             g.connect("toggled", lambda *_: self.aggiorna_tls())
             self.tls.append((g, chiave))
             self.box_cert.add(g)
         self.tls[0][0].set_active(True)
         self.box_carica = self._box(self.box_cert)
-        self.box_carica.add(etichetta("Certificato completo (catena, formato PEM):"))
+        self.box_carica.add(etichetta(_("Certificato completo (catena, formato PEM):")))
         self.tls_cert = self._area()
         self.box_carica.add(self.tls_cert[1])
-        self.box_carica.add(etichetta("Chiave privata (formato PEM):"))
+        self.box_carica.add(etichetta(_("Chiave privata (formato PEM):")))
         self.tls_key = self._area()
         self.box_carica.add(self.tls_key[1])
         self.box_acme = self._box(self.box_cert)
-        self.campo(self.box_acme, "acme_email", "Email per Let's Encrypt (avvisi di scadenza)")
+        self.campo(self.box_acme, "acme_email", _("Email per Let's Encrypt (avvisi di scadenza)"))
         self.box_dns = self._box(self.box_cert)
-        self.box_dns.add(etichetta("Provider DNS:"))
+        self.box_dns.add(etichetta(_("Provider DNS:")))
         self.dns_prov = []
         g = None
         for chiave in checks.PROVIDER_DNS:
@@ -346,9 +367,9 @@ class Installatore(Gtk.Window):
             self.dns_prov.append((g, chiave))
             self.box_dns.add(g)
         self.dns_prov[0][0].set_active(True)
-        self.box_dns.add(etichetta("Credenziali del provider, come le vuole certbot (una per riga). Esempi - "
+        self.box_dns.add(etichetta(_("Credenziali del provider, come le vuole certbot (una per riga). Esempi - "
                                    "rfc2136: dns_rfc2136_server, dns_rfc2136_port, dns_rfc2136_name, dns_rfc2136_secret, dns_rfc2136_algorithm; "
-                                   "cloudflare: dns_cloudflare_api_token; route53: le variabili AWS; desec/infomaniak/google: il relativo token o file.", "spiega"))
+                                   "cloudflare: dns_cloudflare_api_token; route53: le variabili AWS; desec/infomaniak/google: il relativo token o file."), "spiega"))
         self.dns_cred = self._area()
         self.box_dns.add(self.dns_cred[1])
 
@@ -374,41 +395,41 @@ class Installatore(Gtk.Window):
         return next(k for g, k in self.esposizione if g.get_active())
 
     def accesso(self, b):
-        self.campo(b, "amministrazione", "Rete di amministrazione", aiuto="Solo da qui si entra in SSH come root")
-        self.campo(b, "porta", "Porta SSH", "22")
-        b.add(etichetta("Apertura dei dati cifrati all'avvio (il sistema si avvia comunque da solo):"))
+        self.campo(b, "amministrazione", _("Rete di amministrazione"), aiuto=_("Solo da qui si entra in SSH come root"))
+        self.campo(b, "porta", _("Porta SSH"), "22")
+        b.add(etichetta(_("Apertura dei dati cifrati all'avvio (il sistema si avvia comunque da solo):")))
         tpm = tpm_presente()
         self.apertura = []
         g = None
-        for chiave, t in (("tpm", "Con il TPM di questo server" + ("" if tpm else " (non trovato)")),
-                          ("tang", "Con un servizio Tang nella rete interna"),
-                          ("mano", "A mano, con il codice dei dati a ogni avvio")):
+        for chiave, t in (("tpm", _("Con il TPM di questo server") + ("" if tpm else _(" (non trovato)"))),
+                          ("tang", _("Con un servizio Tang nella rete interna")),
+                          ("mano", _("A mano, con il codice dei dati a ogni avvio"))):
             g = Gtk.RadioButton.new_with_label_from_widget(g, t)
             g.connect("toggled", lambda *_: self.campi["tang"].set_sensitive(self.aperto() == "tang"))
             self.apertura.append((g, chiave))
             b.add(g)
         self.apertura[0][0].set_sensitive(tpm)
         self.apertura[0 if tpm else 2][0].set_active(True)
-        self.campo(b, "tang", "Indirizzo del servizio Tang", aiuto="Per esempio http://192.168.1.28:7500, su una macchina della rete interna "
-                   "che non sia esposta a Internet").set_sensitive(False)
-        b.add(etichetta("TPM: i dati si aprono da soli solo su questo server; protegge il disco portato via da solo, non il server intero. "
+        self.campo(b, "tang", _("Indirizzo del servizio Tang"), aiuto=_("Per esempio http://192.168.1.28:7500, su una macchina della rete interna "
+                   "che non sia esposta a Internet")).set_sensitive(False)
+        b.add(etichetta(_("TPM: i dati si aprono da soli solo su questo server; protegge il disco portato via da solo, non il server intero. "
                         "Su Proxmox serve «TPM State» v2.0 nella VM. Se l'apertura automatica non riesce, si usa il codice: "
-                        "eduwisp-data, anche via SSH.", "spiega"))
-        b.add(etichetta("Dopo l'installazione entra dal tuo PC con ssh root@IP e la password di root che scegli nella prossima pagina. "
+                        "eduwisp-data, anche via SSH."), "spiega"))
+        b.add(etichetta(_("Dopo l'installazione entra dal tuo PC con ssh root@IP e la password di root che scegli nella prossima pagina. "
                         "Uno script ti farà cambiare la password e mettere la tua chiave SSH, poi spegnerà l'accesso con password. "
-                        "Hai 24 ore; dopo si riapre solo dalla console.", "avviso"))
+                        "Hai 24 ore; dopo si riapre solo dalla console."), "avviso"))
 
     def aperto(self):
         return next(k for g, k in self.apertura if g.get_active())
 
     def amministratore(self, b):
         self.campo(b, "email", "Email")
-        self.campo(b, "utente", "Nome utente EduWISP", "admin")
-        self.campo(b, "password", "Password EduWISP (almeno 12 caratteri)", segreto=True)
-        self.campo(b, "password2", "Ripeti la password EduWISP", segreto=True)
-        self.campo(b, "root", "Password di root, per il primo accesso (diversa dall'altra)", segreto=True)
-        self.campo(b, "root2", "Ripeti la password di root", segreto=True)
-        mostra = Gtk.CheckButton(label="Mostra le password")
+        self.campo(b, "utente", _("Nome utente EduWISP"), "admin")
+        self.campo(b, "password", _("Password EduWISP (almeno 12 caratteri)"), segreto=True)
+        self.campo(b, "password2", _("Ripeti la password EduWISP"), segreto=True)
+        self.campo(b, "root", _("Password di root, per il primo accesso (diversa dall'altra)"), segreto=True)
+        self.campo(b, "root2", _("Ripeti la password di root"), segreto=True)
+        mostra = Gtk.CheckButton(label=_("Mostra le password"))
         mostra.connect("toggled", lambda c: [self.campi[k].set_visibility(c.get_active()) for k in ("password", "password2", "root", "root2")])
         b.add(mostra)
         self.mostra_password = mostra
@@ -416,7 +437,7 @@ class Installatore(Gtk.Window):
     def riepilogo(self, b):
         self.testo_riepilogo = etichetta("")
         b.add(self.testo_riepilogo)
-        self.conferma = Gtk.CheckButton(label="Ho capito: il contenuto di questo disco verrà cancellato per sempre")
+        self.conferma = Gtk.CheckButton(label=_("Ho capito: il contenuto di questo disco verrà cancellato per sempre"))
         self.conferma.connect("toggled", lambda c: self.avanti.set_sensitive(c.get_active()))
         b.add(self.conferma)
 
@@ -427,16 +448,16 @@ class Installatore(Gtk.Window):
         b.add(self.stato)
 
     def mostra_codice(self, b):
-        b.add(etichetta("Scrivi questo codice e conservalo FUORI dal server. Apre i dati quando l'apertura automatica non funziona: se lo perdi, perdi i dati.", "avviso"))
+        b.add(etichetta(_("Scrivi questo codice e conservalo FUORI dal server. Apre i dati quando l'apertura automatica non funziona: se lo perdi, perdi i dati."), "avviso"))
         self.etichetta_codice = Gtk.Label(selectable=False)
         self.etichetta_codice.get_style_context().add_class("codice")
         b.add(self.etichetta_codice)
-        b.add(etichetta("Una copia è in /root/EDUWISP-CREDENZIALI-….txt (chiave e credenziali), dentro la parte cifrata.", "spiega"))
+        b.add(etichetta(_("Una copia è in /root/EDUWISP-CREDENZIALI-….txt (chiave e credenziali), dentro la parte cifrata."), "spiega"))
         self.pannello = etichetta("", "spiega")
         b.add(self.pannello)
         self.errore_sblocco = etichetta("", "errore")
         b.add(self.errore_sblocco)
-        self.campo(b, "verifica", "Per controllo, scrivi gli ultimi 5 caratteri")
+        self.campo(b, "verifica", _("Per controllo, scrivi gli ultimi 5 caratteri"))
 
     def precompila(self, r, avviso=""):
         """Campi già compilati dalle risposte automatiche non valide: si corregge solo l'errore."""
@@ -474,7 +495,7 @@ class Installatore(Gtk.Window):
         if passo != install:
             self.set_default(self.avanti)  # nascosto in Installazione, perde il ruolo di predefinito
         self.avanti.set_sensitive(passo != riep)
-        self.avanti.set_label({riep: "Cancella il disco e installa", codice: "Riavvia"}.get(passo, "Avanti"))
+        self.avanti.set_label({riep: _("Cancella il disco e installa"), codice: _("Riavvia")}.get(passo, _("Avanti")))
         if passo == self.p("Rete"):
             self.box_rete_wan.set_visible("proxy" in self.componenti_attivi())
         if passo == self.p("Server"):
@@ -525,7 +546,7 @@ class Installatore(Gtk.Window):
             errore = checks.tang(self.r)
         if self.passo == self.p("Codice dei dati"):
             if self.r["verifica"].lower() != self.codice[-5:]:
-                errore = "Non corrisponde: ricontrolla il codice che hai scritto."
+                errore = _("Non corrisponde: ricontrolla il codice che hai scritto.")
             else:
                 subprocess.run([ENGINE, "riavvia"], check=False)
                 return
@@ -557,18 +578,18 @@ class Installatore(Gtk.Window):
 
     def finito(self, esito, ultimo):
         if esito or not ultimo.get("codice"):
-            self.errore.set_text("Installazione non riuscita: " + ultimo.get("testo", "errore sconosciuto") + "  Registro: /var/log/eduwisp-installer.log")
+            self.errore.set_text(_("Installazione non riuscita: ") + ultimo.get("testo", "errore sconosciuto") + _("  Registro: /var/log/eduwisp-installer.log"))
             return
         self.codice = ultimo["codice"]
         self.etichetta_codice.set_text(self.codice)
         # Dove accedere e con quali credenziali: prima che le password vengano cancellate (sotto).
-        self.pannello.set_text("Dove accedere, dopo il primo avvio:\n" + "\n".join(checks.accessi(self.r))
+        self.pannello.set_text(_("Dove accedere, dopo il primo avvio:\n") + "\n".join(checks.accessi(self.r))
                                + f"\nUna copia è in /root/{checks.nome_credenziali(self.r)}.txt. Al primo accesso al pannello "
                                "colleghi l'app di autenticazione.")
         s = ultimo.get("sblocco", "")
         if s.startswith("non riuscito"):
             comando = "tpm" if self.r["apertura"] == "tpm" else self.r["tang"]
-            self.errore_sblocco.set_text("Apertura automatica NON collegata (" + s[len("non riuscito: "):] + "). Dopo il primo accesso usa: eduwisp-data collega " + comando)
+            self.errore_sblocco.set_text(_("Apertura automatica NON collegata (") + s[len(_("non riuscito: ")):] + _("). Dopo il primo accesso usa: eduwisp-data collega ") + comando)
         for k in ("password", "password2", "root", "root2"):
             self.campi[k].set_text("")
             self.r[k] = ""
@@ -584,8 +605,8 @@ class Automatica(Gtk.Window):
         super().__init__(title="EduWISP")
         self.r, self.origine, self.resta, self.codice = r, origine, self.ATTESA, ""
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=40)
-        b.pack_start(etichetta("Installazione automatica", "titolo"), False, False, 0)
-        b.pack_start(etichetta(f"Risposte da {origine}. Nessuna domanda: il disco qui sotto verrà cancellato.",
+        b.pack_start(etichetta(_("Installazione automatica"), "titolo"), False, False, 0)
+        b.pack_start(etichetta(_("Risposte da {origine}. Nessuna domanda: il disco qui sotto verrà cancellato.").format(origine=origine),
                                "avviso"), False, False, 0)
         b.pack_start(etichetta(checks.riassunto(r)), False, False, 0)
         self.conto = etichetta("", "titolo")
@@ -599,9 +620,9 @@ class Automatica(Gtk.Window):
         self.etichetta_codice = Gtk.Label(no_show_all=True)
         self.etichetta_codice.get_style_context().add_class("codice")
         b.pack_start(self.etichetta_codice, False, False, 0)
-        self.verifica = Gtk.Entry(no_show_all=True, placeholder_text="Ultimi 5 caratteri del codice")
+        self.verifica = Gtk.Entry(no_show_all=True, placeholder_text=_("Ultimi 5 caratteri del codice"))
         b.pack_start(self.verifica, False, False, 0)
-        self.pulsante = Gtk.Button(label="Annulla e continua a mano (Esc)", halign=Gtk.Align.END)
+        self.pulsante = Gtk.Button(label=_("Annulla e continua a mano (Esc)"), halign=Gtk.Align.END)
         self.collegato = self.pulsante.connect("clicked", lambda _: self.annulla())
         b.pack_end(self.pulsante, False, False, 0)
         self.add(b)
@@ -615,7 +636,7 @@ class Automatica(Gtk.Window):
             self.annulla()
 
     def _aggiorna_conto(self):
-        self.conto.set_text(f"Inizio tra {self.resta} secondi")
+        self.conto.set_text(_("Inizio tra {resta} secondi").format(resta=self.resta))
 
     def _scorre(self):
         if self.resta <= 0:
@@ -624,7 +645,7 @@ class Automatica(Gtk.Window):
         self._aggiorna_conto()
         if self.resta == 0:
             self.pulsante.hide()
-            self.conto.set_text("Installazione in corso")
+            self.conto.set_text(_("Installazione in corso"))
             self.barra.show()
             threading.Thread(target=self.lavora, daemon=True).start()
             return False
@@ -633,8 +654,7 @@ class Automatica(Gtk.Window):
     def annulla(self):
         self.resta = -1
         f = Installatore()
-        f.precompila(self.r, f"Installazione automatica annullata. Risposte da {self.origine}: "
-                             "le password vanno scritte qui.")
+        f.precompila(self.r, _("Installazione automatica annullata. Risposte da {origine}: le password vanno scritte qui.").format(origine=self.origine))
         mostra(f)
         self.destroy()
 
@@ -660,28 +680,28 @@ class Automatica(Gtk.Window):
         for k in ("password", "password2", "root", "root2"):
             self.r[k] = ""
         if esito or not ultimo.get("codice"):
-            self.conto.set_text("Installazione non riuscita")
-            self.errore.set_text(ultimo.get("testo", "errore sconosciuto") + "  Registro: /var/log/eduwisp-installer.log")
+            self.conto.set_text(_("Installazione non riuscita"))
+            self.errore.set_text(ultimo.get("testo", "errore sconosciuto") + _("  Registro: /var/log/eduwisp-installer.log"))
             return
         s = ultimo.get("sblocco", "")
         if s.startswith("non riuscito"):
-            self.errore.set_text("Apertura automatica dei dati NON collegata: " + s[len("non riuscito: "):])
+            self.errore.set_text(_("Apertura automatica dei dati NON collegata: ") + s[len(_("non riuscito: ")):])
         if ultimo.get("cifrate"):
             # Codice e password sono cifrati per le chiavi SSH: nessuno deve ricopiarli dallo schermo.
             nome = ultimo.get("nome", "EDUWISP-CREDENZIALI")
-            self.conto.set_text("Installazione completata: riavvio tra 10 secondi")
-            self.stato.set_text(f"Codice dei dati e password, cifrati per le tue chiavi SSH: /root/{nome}.age"
-                                + (", e una copia sulla chiavetta" if ultimo.get("chiavetta") else "")
-                                + " (age -d -i chiave_privata).")
+            self.conto.set_text(_("Installazione completata: riavvio tra 10 secondi"))
+            self.stato.set_text(_("Codice dei dati e password, cifrati per le tue chiavi SSH: /root/{nome}.age").format(nome=nome)
+                                + (_(", e una copia sulla chiavetta") if ultimo.get("chiavetta") else "")
+                                + _(" (age -d -i chiave_privata)."))
             GLib.timeout_add_seconds(10, lambda: subprocess.run([ENGINE, "riavvia"], check=False) and False)
             return
         # Nessuna chiave adatta ad age: il codice va ricopiato a mano, come nell'installazione guidata.
         self.codice = ultimo["codice"]
-        self.conto.set_text("Scrivi il codice dei dati e conservalo FUORI dal server")
+        self.conto.set_text(_("Scrivi il codice dei dati e conservalo FUORI dal server"))
         self.etichetta_codice.set_text(self.codice)
         self.etichetta_codice.show()
         self.verifica.show()
-        self.pulsante.set_label("Riavvia")
+        self.pulsante.set_label(_("Riavvia"))
         self.pulsante.disconnect(self.collegato)
         self.pulsante.connect("clicked", self._riavvia)
         self.pulsante.show()
@@ -691,7 +711,7 @@ class Automatica(Gtk.Window):
         if self.verifica.get_text().strip().lower() == self.codice[-5:]:
             subprocess.run([ENGINE, "riavvia"], check=False)
         else:
-            self.errore.set_text("Non corrisponde: ricontrolla il codice che hai scritto.")
+            self.errore.set_text(_("Non corrisponde: ricontrolla il codice che hai scritto."))
 
 
 class GiaInstallata(Gtk.Window):
@@ -700,12 +720,11 @@ class GiaInstallata(Gtk.Window):
     def __init__(self, origine):
         super().__init__(title="EduWISP")
         b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin=40)
-        b.pack_start(etichetta("Installazione già fatta", "titolo"), False, False, 0)
-        b.pack_start(etichetta(f"Questa macchina è stata installata da poco con le stesse risposte ({origine}). "
-                               "Non la cancello di nuovo.", "avviso"), False, False, 0)
-        b.pack_start(etichetta("Togli la ISO dell'installatore (o la chiavetta) e riavvia: si avvia il sistema installato. "
-                               "Per reinstallare davvero, avvia senza la chiavetta delle risposte.", "spiega"), False, False, 0)
-        pulsante = Gtk.Button(label="Spegni", halign=Gtk.Align.END)
+        b.pack_start(etichetta(_("Installazione già fatta"), "titolo"), False, False, 0)
+        b.pack_start(etichetta(_("Questa macchina è stata installata da poco con le stesse risposte ({origine}). Non la cancello di nuovo.").format(origine=origine), "avviso"), False, False, 0)
+        b.pack_start(etichetta(_("Togli la ISO dell'installatore (o la chiavetta) e riavvia: si avvia il sistema installato. "
+                               "Per reinstallare davvero, avvia senza la chiavetta delle risposte."), "spiega"), False, False, 0)
+        pulsante = Gtk.Button(label=_("Spegni"), halign=Gtk.Align.END)
         pulsante.connect("clicked", lambda _: subprocess.run(["systemctl", "poweroff"], check=False))
         b.pack_end(pulsante, False, False, 0)
         self.add(b)
@@ -739,7 +758,7 @@ def main():
     if dati is not None:
         dati, nome, errore = automatica.scegli(dati, automatica.mac_locali())
         if nome:
-            origine += f", macchina «{nome}»"
+            origine += _(", macchina «{nome}»").format(nome=nome)
     if dati is not None and not errore:
         impronta = automatica.impronta(dati)
         r, errore = checks.automatiche(dati, [d["path"] for d in dischi()])
@@ -753,7 +772,7 @@ def main():
     else:
         f = Installatore()
         if errore:
-            f.precompila(r, f"Risposte automatiche su {origine} non valide: {errore} Continua a mano.")
+            f.precompila(r, _("Risposte automatiche su {origine} non valide: {errore} Continua a mano.").format(origine=origine, errore=errore))
         mostra(f)
     Gtk.main()
 

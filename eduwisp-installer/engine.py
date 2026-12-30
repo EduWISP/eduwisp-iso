@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from lingua import _  # noqa: E402
 
 import answers as checks
 
@@ -109,7 +110,7 @@ def scheda_di_rete():
             if f.read().strip() == "up":
                 return n
     if not schede:
-        raise RuntimeError("nessuna scheda di rete trovata")
+        raise RuntimeError(_("nessuna scheda di rete trovata"))
     return schede[0]
 
 
@@ -199,9 +200,9 @@ def copia_sistema():
         m = re.search(r"(\d+)\s*$", riga)
         if m and int(m[1]) <= 100 and int(m[1]) // 10 != fatto:
             fatto = int(m[1]) // 10
-            di(20 + fatto * 4, "Copia del sistema")
+            di(20 + fatto * 4, _("Copia del sistema"))
     if proc.wait():
-        raise RuntimeError("copia del sistema non riuscita")
+        raise RuntimeError(_("copia del sistema non riuscita"))
     # La cartella principale non deve mai essere scrivibile da tutti.
     os.chown(T, 0, 0)
     os.chmod(T, 0o755)
@@ -261,7 +262,7 @@ def politica_tpm():
 def motivo():
     with open(REGISTRO) as f:
         ultime = [x.strip() for x in f.read().splitlines()[-4:] if x.strip()]
-    return "non riuscito: " + " / ".join(ultime)[-300:]
+    return _("non riuscito: ") + " / ".join(ultime)[-300:]
 
 
 def sblocco(r, p, codice):
@@ -374,14 +375,14 @@ def servizi(r, codice, sblocco, serv):
 
 def credenziali(r, codice):
     if r.get("root_hash") or not r.get("automatica"):
-        root = "[Root] la password è quella scelta durante l'installazione.\n\n"
+        root = _("[Root] la password è quella scelta durante l'installazione.\n\n")
     else:
         root = f"[Root] password generata dall'installazione automatica:\n  {r['root']}\n\n"
     return ("EduWISP — credenziali di questo server\n"
             "Copiale FUORI dal server e conservale al sicuro; poi puoi cancellare il file:\n"
             f"  shred -u /root/{checks.nome_credenziali(r)}.txt\n\n"
             f"[Dati cifrati] codice di recupero (se l'apertura automatica non funziona):\n  {codice}\n\n"
-            + root + "[Dove accedere]\n" + "\n".join(checks.accessi(r)) + "\n")
+            + root + _("[Dove accedere]\n") + "\n".join(checks.accessi(r)) + "\n")
 
 
 def chiavi_per_age(chiavi):
@@ -459,7 +460,7 @@ def chiudi_disco():
 def installa():
     with open("/proc/cmdline") as f:
         if os.geteuid() or "eduwisp.installer" not in f.read().split() or not os.path.exists(SISTEMA):
-            di(0, "Si può usare solo dall'immagine avviabile EduWISP.")
+            di(0, _("Si può usare solo dall'immagine avviabile EduWISP."))
             return 1
     os.umask(0o022)
     r = json.load(sys.stdin)
@@ -476,30 +477,30 @@ def installa():
     cart, serv = cartelle(comp), unita(comp)
     codice = "-".join("".join(secrets.choice(ALFABETO) for _ in range(5)) for _ in range(5))
     try:
-        di(5, "Preparazione del disco e cifratura dei dati")
+        di(5, _("Preparazione del disco e cifratura dei dati"))
         p = prepara_disco(r["disco"], codice)
-        di(20, "Copia del sistema")
+        di(20, _("Copia del sistema"))
         copia_sistema()
         monta_dati(cart)
-        di(65, "Rete e nome del server")
+        di(65, _("Rete e nome del server"))
         configura(r, p, cart)
-        di(70, "Apertura automatica dei dati")
+        di(70, _("Apertura automatica dei dati"))
         apertura = sblocco(r, p, codice)
-        di(75, "Avvio del sistema")
+        di(75, _("Avvio del sistema"))
         avvio_del_sistema(r["disco"])
         if r.get("root_hash"):
             dentro("chpasswd", "-e", ingresso=f"root:{r['root_hash']}\n")
         else:
             dentro("chpasswd", ingresso=f"root:{r['root']}\n")
-        di(92, "Ultimi passi")
+        di(92, _("Ultimi passi"))
         copie = servizi(r, codice, apertura, serv)
         esegui("sync")
         chiudi_disco()
     except (subprocess.CalledProcessError, OSError, RuntimeError) as e:
         passo = " ".join(e.cmd[:3]) if isinstance(e, subprocess.CalledProcessError) else str(e)
-        di(0, f"errore in: {passo}")
+        di(0, _("errore in: {passo}").format(passo=passo))
         return 1
-    di(100, "Installazione completata", codice=codice, sblocco=apertura, **copie)
+    di(100, _("Installazione completata"), codice=codice, sblocco=apertura, **copie)
     return 0
 
 

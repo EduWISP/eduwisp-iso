@@ -1,5 +1,9 @@
 # Changelog — eduwisp-iso
 
+## Non rilasciato / Unreleased
+
+- Installatore in italiano e inglese (ADR-0049): menu «Lingua / Language» nella prima pagina; i testi stanno nel catalogo `eduwisp-iso` di eduwisp-locales, alla versione scritta nel file `LOCALES`. / *Installer in Italian and English.*
+
 ## v1.3.3 — 2026-12-29
 
 - «In prova» al posto di «beta» nell'installatore, nel menu di avvio e nei messaggi del primo avvio. / *“Testing” instead of “beta” in the installer and boot menu.*
