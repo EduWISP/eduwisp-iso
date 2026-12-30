@@ -309,3 +309,37 @@ def test_siti_proxy_presente(tmp_path, monkeypatch):
     monkeypatch.setattr(G, "SITI_PROXY", str(f))
     proxy, siti = G.siti_proxy()
     assert proxy and siti[0]["name"] == "a"
+
+
+# --- lingue (ADR-0049) --------------------------------------------------------------------------
+def test_scegli_lingua():
+    assert G.scegli_lingua("en", "it-IT,it;q=0.9") == "en"
+    assert G.scegli_lingua("", "en-GB,en;q=0.9,it;q=0.5") == "en"
+    assert G.scegli_lingua("xx", "fr-FR,de;q=0.8") == "it"
+    assert G.scegli_lingua("", "") == "it"
+
+
+def test_nessuna_variabile_copre_la_traduzione():
+    """Un «_» usato come variabile in una funzione rende _() inutilizzabile in tutta la funzione."""
+    import ast
+
+    albero = ast.parse(open(G.__file__, encoding="utf-8").read())
+    for nodo in ast.walk(albero):
+        if isinstance(nodo, ast.Name) and nodo.id == "_" and isinstance(nodo.ctx, ast.Store):
+            raise AssertionError(f"riga {nodo.lineno}: «_» usato come variabile")
+
+
+def test_pagina_in_inglese(dal_vivo):
+    porta = dal_vivo(["127.0.0.0/8"])
+    codice, intestazioni, testo = chiedi(porta, "GET", "/accesso")
+    assert codice == 200 and '<html lang="it">' in testo and "Accesso" in testo
+    codice, intestazioni, _testo = chiedi(porta, "GET", "/lingua?l=en")
+    assert codice == 303 and any(c.startswith("eduwisp-lingua=en;") and "HttpOnly" in c for c in intestazioni["cookie-ricevuti"])
+    codice, intestazioni, testo = chiedi(porta, "GET", "/accesso", cookie="eduwisp-lingua=en")
+    assert codice == 200 and '<html lang="en">' in testo
+    if os.path.exists(os.path.join(os.path.dirname(G.__file__), "locale", "en", "LC_MESSAGES", "eduwisp-iso.mo")):
+        assert "Sign in" in testo and "Entra" not in testo
+    assert 'href="/lingua?l=it"' in testo and "onsubmit" not in testo and "onchange" not in testo
+    # Una lingua sconosciuta non cambia niente.
+    codice, intestazioni, _testo = chiedi(porta, "GET", "/lingua?l=xx")
+    assert codice == 303 and not intestazioni["cookie-ricevuti"]
