@@ -2,6 +2,9 @@
 
 ## Non rilasciato / Unreleased
 
+## v1.3.4 — 2026-12-31
+
+- Piattaforma 1.0.31 (lingue, registrazione dei genitori, comuni ufficiali); ruoli del proxy e del backup con l'irrobustimento Lynis e il collegamento dalla dashboard. / *Platform 1.0.31; proxy and backup roles updated.*
 - Pannello di gestione (porta 9443) in italiano e inglese: lingua del browser o scelta in fondo alla pagina (cookie `eduwisp-lingua`), una per richiesta. Tolte le conferme `onsubmit`, che la CSP del pannello bloccava comunque. / *Management panel in Italian and English.*
 - Installatore in italiano e inglese (ADR-0049): menu «Lingua / Language» nella prima pagina; i testi stanno nel catalogo `eduwisp-iso` di eduwisp-locales, alla versione scritta nel file `LOCALES`. / *Installer in Italian and English.*
 
