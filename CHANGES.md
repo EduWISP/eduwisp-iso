@@ -2,6 +2,7 @@
 
 ## Non rilasciato / Unreleased
 
+- In inglese anche gli esiti di certificato e proxy nel pannello (i worker passano il testo da tradurre e i valori a parte) e il comando `eduwisp-management` da terminale, nella lingua di `LANG`. / *Certificate and proxy results and the terminal command in English too.*
 ## v1.3.4 — 2026-12-31
 
 - Piattaforma 1.0.31 (lingue, registrazione dei genitori, comuni ufficiali); ruoli del proxy e del backup con l'irrobustimento Lynis e il collegamento dalla dashboard. / *Platform 1.0.31; proxy and backup roles updated.*

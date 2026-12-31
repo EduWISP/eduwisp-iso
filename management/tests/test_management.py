@@ -343,3 +343,33 @@ def test_pagina_in_inglese(dal_vivo):
     # Una lingua sconosciuta non cambia niente.
     codice, intestazioni, _testo = chiedi(porta, "GET", "/lingua?l=xx")
     assert codice == 303 and not intestazioni["cookie-ricevuti"]
+
+
+def test_esito_dei_worker_con_valori():
+    assert G.componi("Fatto. {n} siti pubblicati.", {"n": 3}) == "Fatto. 3 siti pubblicati."
+    # Un errore di certbot con graffe nel testo resta com'è.
+    assert G.componi("errore {x", {"n": 1}) == "errore {x"
+    assert G.componi("Certificato rinnovato.", {}) == "Certificato rinnovato."
+
+
+def test_worker_segnano_i_testi():
+    """I messaggi dei worker passano da N_() così il pannello li traduce; niente f-string negli esiti."""
+    import ast
+
+    cartella = os.path.dirname(G.__file__)
+    for nome in ("cert-worker.py", "proxy-worker.py"):
+        albero = ast.parse(open(os.path.join(cartella, nome), encoding="utf-8").read())
+        for nodo in ast.walk(albero):
+            if isinstance(nodo, ast.Return) and isinstance(nodo.value, (ast.Constant, ast.JoinedStr)):
+                if isinstance(nodo.value, ast.JoinedStr) or isinstance(nodo.value.value, str):
+                    raise AssertionError(f"{nome} riga {nodo.lineno}: testo non segnato con N_()")
+
+
+def test_lingua_del_terminale(monkeypatch):
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        monkeypatch.delenv(var, raising=False)
+    assert G.lingua_terminale() == "it"
+    monkeypatch.setenv("LANG", "en_US.UTF-8")
+    assert G.lingua_terminale() == "en"
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    assert G.lingua_terminale() == "it"
