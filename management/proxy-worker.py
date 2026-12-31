@@ -29,10 +29,16 @@ def carica_gen():
     return mod
 
 
-def esito(ident, ok, messaggio):
+def N_(testo):
+    """Segna un testo da tradurre: lo traduce il pannello quando lo mostra (catalogo eduwisp-iso)."""
+    return testo
+
+
+def esito(ident, ok, messaggio, valori=None):
+    """messaggio: testo da tradurre; valori: i campi {…} che il pannello mette nel testo tradotto."""
     tmp = RISULTATO + ".tmp"
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644), "w") as f:
-        json.dump({"id": ident, "ok": ok, "messaggio": messaggio}, f)
+        json.dump({"id": ident, "ok": ok, "messaggio": messaggio, "valori": valori or {}}, f)
     os.replace(tmp, RISULTATO)
 
 
@@ -65,9 +71,9 @@ def applica(req):
             with open(FONTE, "w") as f:
                 f.write(vecchi)
             rigenera()
-        raise RuntimeError((exc.stderr or exc.stdout or "configurazione nginx non valida").strip())
+        raise RuntimeError((exc.stderr or exc.stdout or N_("configurazione nginx non valida")).strip())
     subprocess.run(["systemctl", "reload", "nginx"], check=True, capture_output=True, text=True)
-    return f"Fatto. {len(siti)} siti pubblicati."
+    return N_("Fatto. {n} siti pubblicati."), {"n": len(siti)}
 
 
 def main():
@@ -83,9 +89,9 @@ def main():
             pass
     ident = str(req.get("id", ""))
     try:
-        esito(ident, True, applica(req))
+        esito(ident, True, *applica(req))
     except Exception as exc:  # noqa: BLE001 - l'esito torna al pannello come messaggio
-        esito(ident, False, str(exc) or "operazione non riuscita")
+        esito(ident, False, str(exc) or N_("operazione non riuscita"))
     return 0
 
 

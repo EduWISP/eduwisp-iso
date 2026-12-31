@@ -96,6 +96,16 @@ def N_(testo):
     return testo
 
 
+def componi(testo, valori):
+    """Mette i valori dei worker nel testo; un testo che non li aspetta (es. errore di certbot) resta com'è."""
+    if not valori:
+        return testo
+    try:
+        return testo.format(**valori)
+    except (KeyError, IndexError, ValueError):
+        return testo
+
+
 def lingua():
     return getattr(_RICHIESTA, "lingua", "it")
 
@@ -133,11 +143,11 @@ IMPRONTA_FINTA = impronta_password(secrets.token_urlsafe(16))
 
 def password_debole(password, ripetuta):
     if password != ripetuta:
-        return "Le due password non sono uguali."
+        return _("Le due password non sono uguali.")
     if len(password) < 12:
-        return "Almeno 12 caratteri."
+        return _("Almeno 12 caratteri.")
     if len(set(password)) < 6:
-        return "Troppi caratteri ripetuti."
+        return _("Troppi caratteri ripetuti.")
     return ""
 
 
@@ -945,11 +955,11 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
                 with open(RISULTATO_CERT) as f:
                     r = json.load(f)
                 if str(r.get("id")) == ident:
-                    return bool(r.get("ok")), str(r.get("messaggio", ""))
+                    return bool(r.get("ok")), str(r.get("messaggio", "")), r.get("valori") or {}
             except (OSError, ValueError):
                 pass
             time.sleep(1)
-        return False, "L'operazione non ha ancora risposto. Ricarica la pagina tra poco per vedere il certificato."
+        return False, N_("L'operazione non ha ancora risposto. Ricarica la pagina tra poco per vedere il certificato."), {}
 
     def valida_proxy(self, dati, siti):
         return nuovo_elenco(dati, siti)
@@ -971,11 +981,11 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
                 with open(RISULTATO_PROXY) as f:
                     r = json.load(f)
                 if str(r.get("id")) == str(req["id"]):
-                    return bool(r.get("ok")), str(r.get("messaggio", ""))
+                    return bool(r.get("ok")), str(r.get("messaggio", "")), r.get("valori") or {}
             except (OSError, ValueError):
                 pass
             time.sleep(1)
-        return False, "L'operazione non ha ancora risposto. Ricarica la pagina tra poco."
+        return False, N_("L'operazione non ha ancora risposto. Ricarica la pagina tra poco."), {}
 
     def do_POST(self):
         self.imposta_lingua()
@@ -1044,8 +1054,9 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
                 req["provider"] = dati.get("provider", ""); req["credenziali"] = dati.get("credenziali", "")
             registra(f"certificato: {metodo} richiesto da utente={utente!r} da {self.ip()}")
             self.invia_cert(req)
-            ok, messaggio = self.attendi_cert(req["id"])
-            registra(f"certificato: {metodo} esito={'ok' if ok else 'errore'}: {messaggio}")
+            ok, testo, valori = self.attendi_cert(req["id"])
+            registra(f"certificato: {metodo} esito={'ok' if ok else 'errore'}: {componi(testo, valori)}")
+            messaggio = componi(_(testo), valori)
             info = certificato(conf.get("sito", ""))
             campi = {"messaggio": messaggio} if ok else {"errore": messaggio}
             return self.rispondi(200, self.con_csrf(pagina_certificato(info, bool(conf.get("sito")), utente, **campi), s["csrf"]))
@@ -1062,8 +1073,9 @@ class Richiesta(http.server.BaseHTTPRequestHandler):
             if errore:
                 return self.rispondi(200, self.con_csrf(pagina_proxy(siti, utente, errore=errore), s["csrf"]))
             registra(f"proxy: {dati.get('azione')} richiesto da utente={utente!r} da {self.ip()}")
-            ok, messaggio = self.invia_proxy({"id": secrets.token_urlsafe(12), "siti": nuovi})
-            registra(f"proxy: esito={'ok' if ok else 'errore'}: {messaggio}")
+            ok, testo, valori = self.invia_proxy({"id": secrets.token_urlsafe(12), "siti": nuovi})
+            registra(f"proxy: esito={'ok' if ok else 'errore'}: {componi(testo, valori)}")
+            messaggio = componi(_(testo), valori)
             _proxy, siti = siti_proxy()
             campi = {"messaggio": messaggio} if ok else {"errore": messaggio}
             return self.rispondi(200, self.con_csrf(pagina_proxy(siti, utente, **campi), s["csrf"]))
@@ -1139,34 +1151,34 @@ def ricarica():
 
 def aggiungi(nome):
     if not nome_valido(nome):
-        sys.exit("Nome: lettere minuscole, numeri, punto, trattino; da 2 a 32 caratteri, inizia con una lettera.")
+        sys.exit(_("Nome: lettere minuscole, numeri, punto, trattino; da 2 a 32 caratteri, inizia con una lettera."))
     utenti = carica_json(UTENTI, {})
     if nome in utenti:
-        sys.exit(f"L'utente {nome} esiste già.")
+        sys.exit(_("L'utente {nome} esiste già.").format(nome=nome))
     while True:
-        p1 = getpass.getpass("Password del pannello (almeno 12 caratteri): ")
-        errore = password_debole(p1, getpass.getpass("Ripeti: "))
+        p1 = getpass.getpass(_("Password del pannello (almeno 12 caratteri): "))
+        errore = password_debole(p1, getpass.getpass(_("Ripeti: ")))
         if not errore:
             break
         print(errore)
     segreto = segreto_totp()
     conf = carica_json(CONF, {})
     uri = uri_totp(nome, segreto, conf.get("nome") or socket.getfqdn())
-    print("\nApri l'app di autenticazione (per esempio Aegis, FreeOTP, Google Authenticator) e inquadra il QR:\n")
+    print(_("\nApri l'app di autenticazione (per esempio Aegis, FreeOTP, Google Authenticator) e inquadra il QR:\n"))
     if shutil.which("qrencode"):
         subprocess.run(["qrencode", "-t", "ansiutf8", "-m", "2", uri], check=False)
-    print(f"Oppure inserisci a mano la chiave: {segreto}\n")
+    print(_("Oppure inserisci a mano la chiave: {segreto}").format(segreto=segreto) + "\n")
     for _tentativo in range(5):
-        if passo_totp_valido(segreto, input("Codice a 6 cifre mostrato dall'app: ").strip()) is not None:
+        if passo_totp_valido(segreto, input(_("Codice a 6 cifre mostrato dall'app: ")).strip()) is not None:
             break
         print(_("Codice non valido: controlla che l'ora del telefono sia giusta e riprova."))
     else:
-        sys.exit("Utente non creato.")
+        sys.exit(_("Utente non creato."))
     utenti[nome] = {"password": impronta_password(p1), "totp": segreto, "creato": time.strftime("%Y-%m-%d %H:%M")}
     salva_utenti(utenti)
     ricarica()
     registra(f"utente del pannello creato: {nome}")
-    print(f"Utente {nome} creato.")
+    print(_("Utente {nome} creato.").format(nome=nome))
 
 
 def iniziale(nome):
@@ -1200,10 +1212,10 @@ def iniziale_impronta(nome):
 def elimina(nome):
     utenti = carica_json(UTENTI, {})
     if utenti.pop(nome, None) is None:
-        sys.exit(f"L'utente {nome} non esiste.")
+        sys.exit(_("L'utente {nome} non esiste.").format(nome=nome))
     salva_utenti(utenti)
     ricarica()
-    print(f"Utente {nome} eliminato.")
+    print(_("Utente {nome} eliminato.").format(nome=nome))
 
 
 def certificato_pannello():
@@ -1223,11 +1235,21 @@ def certificato_pannello():
     print(r.stdout.strip().split("=", 1)[1])
 
 
+def lingua_terminale():
+    """Dal terminale: la lingua di LC_ALL, LC_MESSAGES o LANG (es. en_US.UTF-8), se è una delle nostre."""
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        codice = os.environ.get(var, "")[:2].lower()
+        if codice:
+            return codice if codice in dict(LINGUE) else "it"
+    return "it"
+
+
 def main(args):
     if args[:1] == ["serve"]:
         return serve()
+    _RICHIESTA.lingua = lingua_terminale()
     if os.geteuid():
-        sys.exit("Serve root.")
+        sys.exit(_("Serve root."))
     os.umask(0o077)
     if args[:1] == ["certificato"]:
         return certificato_pannello()
@@ -1241,7 +1263,7 @@ def main(args):
         return elimina(args[2])
     if args[:2] == ["utente", "elenco"]:
         for nome, d in sorted(carica_json(UTENTI, {}).items()):
-            print(f"{nome}\tcreato {d.get('creato', '?')}")
+            print(_("{nome}\tcreato {quando}").format(nome=nome, quando=d.get("creato", "?")))
         return None
     sys.exit(__doc__)
 
@@ -1250,4 +1272,4 @@ if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except (KeyboardInterrupt, EOFError):
-        sys.exit("\nInterrotto.")
+        sys.exit(_("\nInterrotto."))
